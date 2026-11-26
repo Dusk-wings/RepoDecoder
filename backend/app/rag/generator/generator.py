@@ -156,11 +156,24 @@ class Generator:
                 max_completion_tokens=max_tokens,
             )
 
+            choices = getattr(response, "choices", None) or []
+            content = choices[0].message.content if choices else None
+
+            if not isinstance(content, str) or not content.strip():
+                logger.error("LLM returned an empty response for model %s", model)
+                return {
+                    "type": "error",
+                    "status": "empty_response",
+                    "status_code": 502,
+                    "content": "The AI service returned an empty response.",
+                }
+
+
             return {
                 "type": "success",
                 "status": "success",
                 "status_code": 200,
-                "content": response.choices[0].message.content,
+                "content": content.strip(),
             }
 
         except openai.RateLimitError as e:
