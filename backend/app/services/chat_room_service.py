@@ -187,6 +187,40 @@ class ChatRoomService:
         except SQLAlchemyError as exc:
             await self._handle_database_error(exc)
 
+    async def unpin_chat_room(self, user_id: UUID, chat_id: UUID):
+        try:
+            user_repo_id = await self.db.scalar(
+                select(UserRepo.user_repo_id)
+                .join(Chats, Chats.user_repo_id == UserRepo.user_repo_id)
+                .where(
+                    UserRepo.user_id == user_id,
+                    Chats.chat_id == chat_id,
+                )
+            )
+
+            if not user_repo_id:
+                raise NotFoundError(
+                    message="THE RESOURCE THAT YOU ARE REQUESTING OF DOES NOT EXIST"
+                )
+
+            await self.db.execute(
+                delete(PinnedChat).where(
+                    PinnedChat.chat_id == chat_id,
+                    PinnedChat.user_repo_id == user_repo_id,
+                )
+            )
+            await self.db.commit()
+
+            return {
+                "success": True,
+                "data": None,
+                "message": "CHAT UNPINNED",
+                "status": 200,
+            }
+
+        except SQLAlchemyError as exc:
+            await self._handle_database_error(exc)
+
     async def delete_chat_room(self, user_id: UUID, chat_id: UUID):
         try:
             owned_by_user = self._authenticate_user(user_id)
@@ -286,18 +320,15 @@ class ChatRoomService:
                 user_id=user_id, is_anonymous=is_anonymous, repo_id=repo_id
             )
 
-            if not chat_room_count:
-                raise HTTPError(
-                    status=409, message="CONFLICT, UNABLE TO LOCATE NUMBER OF COUNTS"
-                )
+            chat_room_count = chat_room_count or 0
 
-            if is_anonymous and chat_room_count > 5:
+            if is_anonymous and chat_room_count >= 5:
                 raise HTTPError(
                     status=429,
                     message="MAXIMUM CHAT ROOM CREATION COUNT REACHED, PLEASE LOGIN FOR MORE USAGE",
                 )
 
-            if chat_room_count > 20:
+            if not is_anonymous and chat_room_count >= 20:
                 raise HTTPError(
                     status=429,
                     message="MAXIMUM CHAT ROOM CREATION COUNT REACHED FOR REPO, DELETE SOME CHAT-ROOM OR UPGRADE (IF AVAILABLE)",
@@ -359,7 +390,7 @@ class ChatRoomService:
         except SQLAlchemyError as exc:
             await self._handle_database_error(exc)
 
-    async def _give_chat_a_title(self, first_message: str) -> str:
+    async def _give_chat_a_title(self, first_message: str):
         system_message = (
             "You are an expert AI title generator. Your task is to generate a concise, relevant, and descriptive title for a chat conversation based on the user's initial message.\n\n"
             "Guidelines:\n"
@@ -384,6 +415,7 @@ class ChatRoomService:
             result = await Generator().LLM(
                 model="groq/qwen/qwen3.8-27b", messages=messages, max_tokens=200
             )
+            print(f"----------------RESULT------------\n\n {result}\n\n")
         except Exception as exc:
             raise HTTPError(
                 status=502,
@@ -396,22 +428,52 @@ class ChatRoomService:
                 message="UNABLE TO GENERATE A CHAT ROOM NAME",
             )
 
-        content = getattr(result.get("content"), "content", None)
-        if not isinstance(content, str) or not content.strip():
-            raise HTTPError(
-                status=502,
-                message="UNABLE TO GENERATE A CHAT ROOM NAME",
-            )
-        return content.strip()[:150]
+        content = result.get("content")
+        print(f"------------CONTENT---------------\n\n {content}")
+
+        return content
+
+    async def get_chat_title(self, user_id: UUID, chat_id: UUID):
+        authenticate = self._authenticate_user(user_id)
+        try:
+            stmt = select(Chats.chat_name).where(Chats.chat_id == chat_id, authenticate)
+            result = await self.db.execute(stmt)
+
+            chat_name = result.scalar()
+
+            if chat_name is None:
+                raise NotFoundError(message="CHAT DOES NOT EXIST")
+
+            return {
+                "status": 200,
+                "success": True,
+                "message": "ROOM NAME UPDATED",
+                "data": chat_name,
+            }
+
+        except SQLAlchemyError as exc:
+            await self._handle_database_error(exc)
 
     async def rewrite_chat_title(
         self, user_id: UUID, chat_id: UUID, first_message: str
     ):
         try:
-            new_name = await self._give_chat_a_title(first_message=first_message)
+            max_retry = 3
+            content = ""
+            while max_retry > 0:
+                content = await self._give_chat_a_title(first_message=first_message)
+                
+                if content:
+                    content = content.strip()[:150]
+                    break
+                else:
+                    max_retry -= 1
+
+            if not isinstance(content, str) or not content.strip():
+                content = first_message[:150]
 
             chat = await self.rename_chat_room(
-                user_id=user_id, chat_id=chat_id, name=new_name
+                user_id=user_id, chat_id=chat_id, name=content
             )
 
             return chat
