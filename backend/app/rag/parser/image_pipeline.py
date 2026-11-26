@@ -18,7 +18,7 @@ from app.utils.storage import BucketStorage
 from app.models.bucket_file import BucketFileType
 
 logger = logging.getLogger(__name__)
-
+SKIP_FORMATS = {"GIF", "SVG"}
 
 class VisionFilePipeline:
     def __init__(
@@ -43,67 +43,104 @@ class VisionFilePipeline:
         if not image_url or not image_url.strip():
             raise ValueError("image_url must not be empty")
 
-        is_internal = False
         parsed_url = urlparse(image_url)
+
         if parsed_url.scheme in {"http", "https"}:
-            is_internal = False
-            image_path = image_url
-            image_input = image_url
+            # This branch still passes remote images straight to Groq.
+            # Skip common SVG/GIF URLs by extension (query strings are excluded).
+            suffix = Path(unquote(parsed_url.path)).suffix.lower()
+            if suffix in {".svg", ".gif"}:
+                return {
+                    "image_path": image_url,
+                    "image_input": None,
+                    "internal": False,
+                    "skip": True,
+                    "skip_reason": f"Unsupported image extension: {suffix}",
+                }
+
+            return {
+                "image_path": image_url,
+                "image_input": image_url,
+                "internal": False,
+                "skip": False,
+            }
+
+        # Keep your existing local-path resolution here.
+        if parsed_url.scheme == "file":
+            image_path = Path(unquote(parsed_url.path))
         else:
-            is_internal = True
-            if parsed_url.scheme == "file":
-                image_path = Path(unquote(parsed_url.path))
-            else:
-                requested_path = Path(image_url).expanduser()
-                source_file = getattr(self, "file_path", None)
-                source_dir = (
-                    Path(source_file).expanduser().resolve().parent
-                    if source_file
-                    else Path.cwd()
-                )
+            requested_path = Path(image_url).expanduser()
+            source_file = getattr(self, "file_path", None)
+            source_dir = (
+                Path(source_file).expanduser().resolve().parent
+                if source_file
+                else Path.cwd()
+            )
 
-                candidates = []
-                if requested_path.is_absolute():
-                    candidates.append(source_dir / str(requested_path).lstrip("/"))
-                else:
-                    candidates.append(source_dir / requested_path)
-                candidates.append(requested_path)
+            candidates = (
+                [source_dir / str(requested_path).lstrip("/"), requested_path]
+                if requested_path.is_absolute()
+                else [source_dir / requested_path, requested_path]
+            )
 
-                image_path = next(
-                    (
-                        candidate.resolve()
-                        for candidate in candidates
-                        if candidate.is_file()
-                    ),
-                    candidates[-1].resolve(),
-                )
+            image_path = next(
+                (p.resolve() for p in candidates if p.is_file()),
+                candidates[-1].resolve(),
+            )
 
-            if not image_path.is_file():
-                raise FileNotFoundError(f"Image file not found: {image_url}")
+        if not image_path.is_file():
+            raise FileNotFoundError(f"Image file not found: {image_url}")
 
-            logger.warning(f"[IMAGE-PATH]: {image_path}")
-            # mime_type = (
-            #     mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-            # )
+        # Check extension first, including SVG (which Pillow may not open).
+        if image_path.suffix.lower() in {".svg", ".gif"}:
+            return {
+                "image_path": image_path,
+                "image_input": None,
+                "internal": True,
+                "skip": True,
+                "skip_reason": f"Unsupported image extension: {image_path.suffix}",
+            }
 
-            try:
-                with Image.open(image_path) as img:
-                    img.verify()
-                    mime_type = Image.MIME.get(img.format or "")
-                    if not mime_type:
-                        raise ValueError(f"Unsupported image format: {img.format}")
-            except (UnidentifiedImageError, OSError) as exc:
-                raise ValueError(
-                    f"File is not a valid supported image: {image_path}"
-                ) from exc
+        try:
+            with Image.open(image_path) as img:
+                image_format = img.format
+                if image_format in SKIP_FORMATS:
+                    return {
+                        "image_path": image_path,
+                        "image_input": None,
+                        "internal": True,
+                        "skip": True,
+                        "skip_reason": f"Unsupported image format: {image_format}",
+                    }
 
-            encoded_image = base64.b64encode(image_path.read_bytes()).decode("ascii")
-            image_input = f"data:{mime_type};base64,{encoded_image}"
+                img.verify()
 
+            # Reopen after verify before checking size.
+            with Image.open(image_path) as img:
+                if not self._is_meaningful_image(img):
+                    return {
+                        "image_path": image_path,
+                        "image_input": None,
+                        "internal": True,
+                        "skip": True,
+                        "skip_reason": "Image is below the size/aspect-ratio threshold",
+                    }
+
+                mime_type = Image.MIME.get(img.format or "")
+                if not mime_type:
+                    raise ValueError(f"Unsupported image format: {img.format}")
+
+        except (UnidentifiedImageError, OSError) as exc:
+            raise ValueError(
+                f"File is not a valid supported image: {image_path}"
+            ) from exc
+
+        encoded_image = base64.b64encode(image_path.read_bytes()).decode("ascii")
         return {
             "image_path": image_path,
-            "image_input": image_input,
-            "internal": is_internal,
+            "image_input": f"data:{mime_type};base64,{encoded_image}",
+            "internal": True,
+            "skip": False,
         }
 
     def _vission_LLM(
@@ -114,17 +151,25 @@ class VisionFilePipeline:
         # repo_id: uuid.UUID,
     ) -> str:
         """Describe a local or remotely hosted image with Groq's vision model."""
-        logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
+        # logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
         image_details = self._get_image_path(image_url=image_url)
-        logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
+        # logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
         image_input = image_details.get("image_input", None)
-        logger.warning("[VISSION-LLM] INPUT, %s", image_input)
+        # logger.warning("[VISSION-LLM] INPUT, %s", image_input)
 
         if not image_input:
             raise KeyError("[VISSION-LLM] image_input VALUE IS NOT DEFINED")
 
         if not env_config.GROQ_API_KEY:
             raise RuntimeError("[VISSION-LLM] GROQ_API_KEY IS NOT CONFIGURED")
+
+        if image_details.get("skip"):
+            logger.info(
+                "[VISSION-LLM] Skipping image %s: %s",
+                image_url,
+                image_details.get("skip_reason"),
+            )
+            raise ValueError("[VISSION-LLM] UNINTENTED FILE TYPE")
 
         client = OpenAI(
             api_key=env_config.GROQ_API_KEY,
