@@ -48,7 +48,7 @@ class ModelFallbackService:
         )
         return current
 
-    def next_model(
+    async def next_model(
         self, count: int, is_anonymous: bool = False, is_title: bool = False
     ) -> str | None:
         if is_title:
@@ -70,7 +70,7 @@ class ModelFallbackService:
             search_space = self.priority[start + count :]
 
         for model in search_space:
-            if not self.get_model_status(model):
+            if not await self.get_model_status(model):
                 return model
 
         return None
