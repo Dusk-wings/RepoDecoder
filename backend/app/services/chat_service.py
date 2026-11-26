@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, AsyncGenerator
 from uuid import UUID
 import tiktoken
+from pathlib import PurePath
 
 from sqlalchemy.future import select
 from sqlalchemy import insert, update, literal
@@ -20,10 +21,11 @@ from app.rag.retrival.retrival import Retrival
 from app.rag.embedder.embedder import Embedder
 
 from app.models.chat_soruces import ChatSources
-from app.models.conversation import Conversation
+from app.models.conversation import Conversation, Status
 from app.models.bucket_file import BucketFileType, BucketType
 from app.models.chats import Chats
 from app.models.user_repo import UserRepo
+from app.models.repo_file import RepoFile
 
 from app.utils.storage import BucketStorage
 from app.core.config import env_config
@@ -73,16 +75,16 @@ class ChatService:
             .where(UserRepo.user_id == user_id, Chats.chat_id == chat_id)
             .exists()
         )
-
         source = select(
             literal(chat_id), literal(query), literal(response), literal(model)
         ).where(owns_chat)
 
         stmt = (
             insert(Conversation)
-            .from_select(["chat_id", "query", "response", "model"], source)
+            .from_select(["chat_id", "query", "response", "models"], source)
             .returning(Conversation.conversation_id)
         )
+        # print(f"-------saved------------\n\n{model}\n\n")
 
         try:
             conversation_id = await self.db.scalar(stmt)
@@ -102,6 +104,42 @@ class ChatService:
 
             return conversation_id, repo_id
         except SQLAlchemyError:
+            await self.db.rollback()
+            raise
+
+    async def update_chat_status(
+        self, user_id: UUID, conversation_id: UUID, chat_id: UUID, status: Status
+    ):
+        try:
+            autherization = await self.get_autherization_stmt(user_id, conversation_id)
+
+            stmt = (
+                update(Conversation)
+                .values(status=status)
+                .where(
+                    Conversation.chat_id == chat_id,
+                    Conversation.conversation_id == conversation_id,
+                    autherization,
+                )
+                .returning(Conversation.conversation_id)
+            )
+
+            result = await self.db.execute(stmt)
+            id = result.scalar()
+
+            if id is None:
+                raise HTTPError(status=404, message="REQUESTED RESOURCE DOES NOT EXIST")
+
+            await self.db.commit()
+
+            return {
+                "success": True,
+                "status": 200,
+                "message": "STATUS UPDATED",
+                "data": None,
+            }
+
+        except:
             await self.db.rollback()
             raise
 
@@ -140,6 +178,7 @@ class ChatService:
 
             stmt = (
                 select(
+                    UserRepo.repo_id.label("repo_id"),
                     Conversation.conversation_id,
                     Conversation.query,
                     Conversation.response,
@@ -163,11 +202,42 @@ class ChatService:
             if conversation is None:
                 raise NotFoundError("CONVERSATION NOT FOUND OR CHAT NOT OWNED BY USER")
 
+            conversation_ids = [c["conversation_id"] for c in conversation]
+
+            # Query 2: fetch all source files for those conversations
+            source_rows = await self.db.execute(
+                select(
+                    ChatSources.conversation_id,
+                    ChatSources.file_id,
+                    RepoFile.file_name,
+                )
+                .join(RepoFile, RepoFile.file_id == ChatSources.file_id)
+                .where(ChatSources.conversation_id.in_(conversation_ids))
+            )
+            sources = source_rows.mappings().all()
+
+            sources_by_conversation = {}
+            for row in sources:
+                sources_by_conversation.setdefault(row["conversation_id"], []).append(
+                    {
+                        "file_id": row["file_id"],
+                        "file_name": row["file_name"],
+                    }
+                )
+
+            result = []
+            for conversation in conversation:
+                item = dict(conversation)
+                item["sources"] = sources_by_conversation.get(
+                    item["conversation_id"], []
+                )
+                result.append(item)
+
             return {
                 "success": True,
                 "status": 200,
                 "message": "CONVERSATION LOADED SUCCESSFULLY",
-                "data": conversation,
+                "data": result,
             }
 
         except SQLAlchemyError as exc:
@@ -278,9 +348,10 @@ class ChatService:
         retrieved_content: Iterable[Mapping[str, Any]],
         user_id: UUID,
         conversation_id: UUID,
-    ) -> None:
+    ) -> list[dict]:
 
         source_detail = []
+        source_to_return = []
 
         for item in retrieved_content:
             try:
@@ -294,6 +365,12 @@ class ChatService:
             except (KeyError, ValueError):
                 file_id = None
 
+            try:
+                file_path = str(item["file_path"])
+                file_path = PurePath(file_path).name
+            except (KeyError, ValueError):
+                file_path = "unknown-file"
+
             source_detail.append(
                 {
                     "embed_id": embed_id,
@@ -301,8 +378,10 @@ class ChatService:
                 }
             )
 
+            source_to_return.append({"file_id": file_id, "file_name": file_path})
+
         if not source_detail:
-            return
+            return []
 
         try:
             is_validated = await self.validate_operation(
@@ -324,6 +403,8 @@ class ChatService:
                 except SQLAlchemyError:
                     await self.db.rollback()
                     raise
+
+                return source_to_return
             else:
                 raise ValidationError(
                     message="SOURCES AREN'T SAVED, VALIDATION ERROR", status=403
@@ -484,7 +565,7 @@ class ChatService:
 
         model = await self.fallback.get_active_model(model_type=ModelType.TITLE_ACTIVE)
         if model is None:
-            model = self.fallback.next_model(
+            model = await self.fallback.next_model(
                 count=model_change_count, is_anonymous=False, is_title=True
             )
             if model is not None:
@@ -530,7 +611,7 @@ class ChatService:
                             model_name=model, second=int(seconds)
                         )
 
-                        next_model = self.fallback.next_model(
+                        next_model = await self.fallback.next_model(
                             count=model_change_count, is_anonymous=False, is_title=True
                         )
                         model_change_count += 1
@@ -600,7 +681,7 @@ class ChatService:
             messages=messages,
             stop_event=stop_event,
         ):
-            if stop_event.is_set():
+            if stop_event.is_set() and event.get("type") != "end":
                 break
 
             event_type = event.get("type")
@@ -616,6 +697,7 @@ class ChatService:
                     tools.append({"tool_name": tool_name, "tool_input": tool_input})
 
             elif event_type == "end":
+                yield event
                 break
 
             elif event_type == "error":
@@ -682,6 +764,16 @@ class ChatService:
                 model=model,
             )
 
+        yield {
+            "type": "conversation",
+            "status": "success",
+            "status_code": 200,
+            "content": {
+                "chat_id": str(chat_id),
+                "conversation_id": str(conversation_id),
+            },
+        }
+
         complete_response: list[str] = []
         tools: list[dict[str, str]] = []
         retrieved_content: list[Mapping[str, Any]] = []
@@ -731,6 +823,7 @@ class ChatService:
                 model_change_count = 0
                 while retry_count < 3:
                     try:
+                        was_cancelled = False
                         async for event in self.generate_response(
                             model=model,
                             repo_id=repo_id,
@@ -742,11 +835,27 @@ class ChatService:
                             tools=tools,
                         ):
                             yield event
-                        await self.save_source_to_db(
+                            if (
+                                event.get("type") == "end"
+                                and event.get("status") == "cancelled"
+                            ):
+                                was_cancelled = True
+                                break
+                        if was_cancelled:
+                            break
+
+                        sources_to_return = await self.save_source_to_db(
                             retrieved_content=retrieved_content,
                             user_id=user_id,
                             conversation_id=conversation_id,
                         )
+                        yield {
+                            "type": "sources",
+                            "status": "source_used",
+                            "status_code": 200,
+                            "content": sources_to_return,
+                        }
+
                         break
 
                     except GenerationError as err:
@@ -775,19 +884,22 @@ class ChatService:
                             tools.clear()
                             continue
 
-                        if err.status_code == 429:
-                            data = err.detail
-                            seconds = (
-                                data.get("wait_time", 600.0)
-                                if isinstance(data, dict)
-                                else 600.0
-                            )
+                        if err.status_code == 429 or err.status_code == 503:
+                            if err.status_code == 429:
+                                data = err.detail
+                                seconds = (
+                                    data.get("wait_time", 600.0)
+                                    if isinstance(data, dict)
+                                    else 600.0
+                                )
+                            else:
+                                seconds = 60.0
 
                             await self.fallback.down_a_model(
                                 model_name=model, second=int(seconds)
                             )
 
-                            next_model = self.fallback.next_model(
+                            next_model = await self.fallback.next_model(
                                 count=model_change_count, is_anonymous=is_anonymous
                             )
                             model_change_count += 1
@@ -807,6 +919,28 @@ class ChatService:
                                     else ModelType.ACTIVE
                                 ),
                             )
+
+                            if "groq" in model:
+                                top_chunk = (
+                                    self._set_top_chunks("groq") - model_change_count
+                                )
+
+                                if top_chunk < 4:
+                                    top_chunk = 4
+
+                                retrieved_content = retrieved_content[:top_chunk]
+                                context = await self.context_formatter(
+                                    retrieved_content, repo_id
+                                )
+                                messages = self.generator.generate_chat_content(
+                                    user_message=query,
+                                    retrived_content=context,
+                                    history=history,
+                                )
+                                complete_response.clear()
+                                tools.clear()
+
+                            continue
 
                         error_info = {
                             "type": "generation_error",
