@@ -17,6 +17,8 @@ from app.api.router.workflow_router import router as workflow_router
 from app.api.router.chat_router import router as chat_router
 from app.api.router.chat_room_router import router as chat_room_router
 
+from app.errors.app_error import AppError
+from app.utils.exception_handler import app_error_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -56,6 +58,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_exception_handler(AppError, app_error_handler)
 
 @app.get("/server-status", tags=["Server Status"])
 async def validate_user():
