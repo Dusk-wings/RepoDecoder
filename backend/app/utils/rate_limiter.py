@@ -4,7 +4,7 @@ from app.errors.http_error import HTTPError
 from redis.asyncio import Redis
 import tiktoken
 
-from time import time
+import time
 from uuid import UUID
 from typing import Any
 import asyncio
