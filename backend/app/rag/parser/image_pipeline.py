@@ -151,11 +151,11 @@ class VisionFilePipeline:
         # repo_id: uuid.UUID,
     ) -> str:
         """Describe a local or remotely hosted image with Groq's vision model."""
-        # logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
+        logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
         image_details = self._get_image_path(image_url=image_url)
-        # logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
+        logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
         image_input = image_details.get("image_input", None)
-        # logger.warning("[VISSION-LLM] INPUT, %s", image_input)
+        logger.warning("[VISSION-LLM] INPUT, %s", image_input)
 
         if not image_input:
             raise KeyError("[VISSION-LLM] image_input VALUE IS NOT DEFINED")
