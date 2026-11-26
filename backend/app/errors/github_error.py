@@ -1,6 +1,9 @@
-class GitHubError(Exception):
-    """Base class for GitHub-related errors."""
+from app.errors.app_error import AppError
 
+class GitHubError(AppError):
+    """Base class for GitHub-related errors."""
+    def __init__(self, status: int = 500, message: str = "INTERNAL SERVER ERROR") -> None:
+        super().__init__(status, message)
 
 class GitHubResponseError(GitHubError):
     """Raised when GitHub returns an unsuccessful HTTP response."""
@@ -14,8 +17,8 @@ class GitHubResponseError(GitHubError):
     ) -> None:
         self.status_code = status_code
         self.upstream_status = upstream_status
-        self.message = message
-        super().__init__(message)
+        
+        super().__init__(status_code, message)
 
 
 class GitHubConnectionError(GitHubError):

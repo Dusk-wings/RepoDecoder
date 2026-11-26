@@ -1,5 +1,6 @@
-class HTTPError(Exception):
+from app.errors.app_error import AppError
+
+
+class HTTPError(AppError):
     def __init__(self, status: int, message: str) -> None:
-        self.status = status
-        self.message = message
-        super().__init__(message)
+        super().__init__(status, message)

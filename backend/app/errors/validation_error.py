@@ -1,5 +1,6 @@
-class ValidationError(Exception):
+from app.errors.app_error import AppError
+
+
+class ValidationError(AppError):
     def __init__(self, message: str, status: int = 400) -> None:
-        self.status = status
-        self.message = message
-        super().__init__(message)
+        super().__init__(status, message)
