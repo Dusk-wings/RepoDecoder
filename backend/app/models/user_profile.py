@@ -23,8 +23,7 @@ class UserProfile(Base):
         nullable=False,
     )
 
-    first_name: Mapped[str | None] = mapped_column(String(100))
-    last_name: Mapped[str | None] = mapped_column(String(100))
+    full_name: Mapped[str | None] = mapped_column(String(200))
     username: Mapped[str | None] = mapped_column(String(50), unique=True)
 
     # bio: Mapped[str | None] = mapped_column(Text)
