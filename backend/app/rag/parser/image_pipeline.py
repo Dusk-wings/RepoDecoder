@@ -11,7 +11,7 @@ import logging
 
 
 from openai import OpenAI
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from app.core.config import env_config
 from app.utils.storage import BucketStorage
@@ -81,9 +81,21 @@ class VisionFilePipeline:
             if not image_path.is_file():
                 raise FileNotFoundError(f"Image file not found: {image_url}")
 
-            mime_type = (
-                mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-            )
+            logger.warning(f"[IMAGE-PATH]: {image_path}")
+            # mime_type = (
+            #     mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
+            # )
+
+            try:
+                with Image.open(image_path) as img:
+                    img.verify()
+                    mime_type = Image.MIME.get(img.format or "")
+                    if not mime_type:
+                        raise ValueError(f"Unsupported image format: {img.format}")
+            except (UnidentifiedImageError, OSError) as exc:
+                raise ValueError(f"File is not a valid supported image: {image_path}") from exc
+
+
             encoded_image = base64.b64encode(image_path.read_bytes()).decode("ascii")
             image_input = f"data:{mime_type};base64,{encoded_image}"
 
