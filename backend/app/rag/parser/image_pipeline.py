@@ -93,8 +93,9 @@ class VisionFilePipeline:
                     if not mime_type:
                         raise ValueError(f"Unsupported image format: {img.format}")
             except (UnidentifiedImageError, OSError) as exc:
-                raise ValueError(f"File is not a valid supported image: {image_path}") from exc
-
+                raise ValueError(
+                    f"File is not a valid supported image: {image_path}"
+                ) from exc
 
             encoded_image = base64.b64encode(image_path.read_bytes()).decode("ascii")
             image_input = f"data:{mime_type};base64,{encoded_image}"
@@ -113,8 +114,11 @@ class VisionFilePipeline:
         # repo_id: uuid.UUID,
     ) -> str:
         """Describe a local or remotely hosted image with Groq's vision model."""
+        logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
         image_details = self._get_image_path(image_url=image_url)
+        logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
         image_input = image_details.get("image_input", None)
+        logger.warning("[VISSION-LLM] INPUT, %s", image_input)
 
         if not image_input:
             raise KeyError("[VISSION-LLM] image_input VALUE IS NOT DEFINED")
