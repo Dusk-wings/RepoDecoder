@@ -1,5 +1,15 @@
-from fastapi import APIRouter, Depends, Request, HTTPException, status, Path
+from fastapi import (
+    APIRouter,
+    Depends,
+    Request,
+    HTTPException,
+    status,
+    Path,
+    Body,
+    BackgroundTasks,
+)
 from fastapi.responses import StreamingResponse
+import logging
 
 from typing import Annotated
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +18,9 @@ import json
 import asyncio
 
 from app.schemas.user import UserDetails
-from app.schemas.chat import EditChat, StartChat
+from app.schemas.chat import EditChat, StartChat, EditStatus, ConversationResponse
 from app.schemas.response import StandardResponse
+
 
 from app.api.deps import get_current_user
 from app.core.db import get_database
@@ -18,6 +29,7 @@ from app.services.chat_service import ChatService
 from app.services.chat_room_service import ChatRoomService
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+logger = logging.getLogger(__name__)
 
 UserDepends = Annotated[UserDetails, Depends(get_current_user)]
 DbDepends = Annotated[AsyncSession, Depends(get_database)]
@@ -40,7 +52,7 @@ def get_chat_room_service(db: DbDepends):
 
 
 async def watch_disconnect(request: Request, cancel_event: asyncio.Event):
-    while not request.is_disconnected():
+    while not await request.is_disconnected():
         await asyncio.sleep(0.1)
 
     cancel_event.set()
@@ -55,6 +67,7 @@ async def generate_response(
     query: str,
     cancel_event: asyncio.Event,
     request: Request,
+    background_task: BackgroundTasks | None = None,
     is_anonymous: bool = False,
     conversation_id: uuid.UUID | None = None,
 ):
@@ -77,12 +90,24 @@ async def generate_response(
                 detail="INTERNAL SERVER ERROR",
             )
 
-        room_data = await room_service.create_chat_room(
-            user_id=user.user_id,
-            repo_id=repo_id,
-            is_anonymous=user.is_anonymous,
-            first_msg=query,
-        )
+        try:
+            room_data = await room_service.create_chat_room(
+                user_id=user.user_id,
+                repo_id=repo_id,
+                is_anonymous=user.is_anonymous,
+                first_msg=query,
+            )
+        except Exception:
+            logger.exception("Unable to create chat room for streamed completion")
+            yield json.dumps(
+                {
+                    "type": "error",
+                    "status": "unexpected_error",
+                    "status_code": 500,
+                    "content": "An unexpected streaming error occurred.",
+                }
+            ) + "\n"
+            return
 
         if room_data["success"] == True:
             data = room_data["data"]
@@ -95,13 +120,15 @@ async def generate_response(
                 "content": data or None,
             }
 
-            yield json.dumps(creation_response)
+            yield json.dumps(creation_response, ensure_ascii=False, default=str) + "\n"
 
         else:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="INTERNAL SERVER ERROR",
             )
+
+    is_new_chat = repo_id is not None
 
     if not chat_id:
         raise HTTPException(
@@ -112,6 +139,21 @@ async def generate_response(
     watcher = asyncio.create_task(
         watch_disconnect(request=request, cancel_event=cancel_event)
     )
+    if (
+        is_new_chat
+        and room_service is not None
+        and background_task
+    ):
+        try:
+            print("STARTING BACKGROUND JOB")
+            background_task.add_task(
+                room_service.rewrite_chat_title,
+                user_id=user.user_id,
+                chat_id=chat_id,
+                first_message=query,
+            )
+        except Exception:
+            logger.exception("Unable to update the newly created chat title")
 
     try:
         async for chunk in chat_service.chat(
@@ -122,7 +164,18 @@ async def generate_response(
             conversation_id=conversation_id,
             is_anonymous=is_anonymous,
         ):
-            yield str(chunk)
+
+            yield json.dumps(chunk, ensure_ascii=False, default=str) + "\n"
+    except Exception:
+        logger.exception("Unexpected error while streaming chat completion")
+        yield json.dumps(
+            {
+                "type": "error",
+                "status": "unexpected_error",
+                "status_code": 500,
+                "content": "An unexpected streaming error occurred.",
+            }
+        ) + "\n"
     finally:
         watcher.cancel()
         await asyncio.gather(watcher, return_exceptions=True)
@@ -135,8 +188,9 @@ async def start_chat(
     room_service: Annotated[ChatRoomService, Depends(get_chat_room_service)],
     body: StartChat,
     request: Request,
+    background_tasks: BackgroundTasks,
 ):
-    
+
     cancel_event = asyncio.Event()
 
     return StreamingResponse(
@@ -150,8 +204,9 @@ async def start_chat(
             cancel_event=cancel_event,
             request=request,
             is_anonymous=user.is_anonymous,
+            background_task=background_tasks,
         ),
-        media_type="text/event-stream",
+        media_type="application/x-ndjson",
     )
 
 
@@ -177,11 +232,16 @@ async def edit_chat(
             conversation_id=body.conversation_id,
             is_anonymous=user.is_anonymous,
         ),
-        media_type="text/event-stream",
+        media_type="application/x-ndjson",
     )
 
 
-@router.get("/load/{chat_id}/{page}", response_model=StandardResponse[None])
+@router.get(
+    "/load/{chat_id}/{page}",
+    # response_model=StandardResponse[
+    #     list[ConversationResponse] | ConversationResponse
+    # ],
+)
 async def load_chats(
     user: UserDepends,
     chat_id: Annotated[
@@ -200,6 +260,32 @@ async def load_chats(
     if result["success"]:
         return {
             "data": result["data"],
+            "status": result["status"],
+            "message": result["message"],
+        }
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="INTERNAL SERVER ERROR",
+        )
+
+
+@router.put("/update-status", response_model=StandardResponse[None])
+async def update_likelyness(
+    user: UserDepends,
+    data: EditStatus,
+    service: Annotated[ChatService, Depends(get_chat_service)],
+):
+    result = await service.update_chat_status(
+        user_id=user.user_id,
+        conversation_id=data.conversation_id,
+        chat_id=data.chat_id,
+        status=data.status,
+    )
+
+    if result["success"]:
+        return {
+            "data": None,
             "status": result["status"],
             "message": result["message"],
         }
