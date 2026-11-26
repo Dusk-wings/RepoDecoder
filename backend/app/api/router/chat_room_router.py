@@ -103,8 +103,10 @@ async def load_chat_rooms(
     )
 
     if pinned_chat["success"] and unpinned_chat["success"]:
-
-        data = {"pinned": pinned_chat, "all_chats": unpinned_chat}
+        data = {
+            "pinned": pinned_chat["data"],
+            "all_chats": unpinned_chat["data"],
+        }
         return {"status": 200, "message": "CHATS LOADED", "data": data}
 
     else:
@@ -116,7 +118,7 @@ async def load_chat_rooms(
 
 @router.get(
     "/load-more/{what}/{repo_id}/{page}",
-    response_model=StandardResponse[Chat | PinedChat],
+    response_model=StandardResponse[list[Chat]],
 )
 async def load_more_chats(
     user: UserDepends,
@@ -132,7 +134,7 @@ async def load_more_chats(
     PIN_LIMIT = 5
     UN_PIN_LIMIT = 10
 
-    if what == "pinned":
+    if what is LoadMore.PINNED:
         offset = (page - 1) * PIN_LIMIT
         chats = await service.load_pinned_chat_room(
             user_id=user.user_id, repo_id=repo_id, limit=PIN_LIMIT, offset=offset
@@ -141,7 +143,7 @@ async def load_more_chats(
         if chats["success"] == True:
             data = chats["data"]
 
-    elif what == "un-pinned":
+    elif what is LoadMore.UNPINNED:
         offset = (page - 1) * UN_PIN_LIMIT
         chats = await service.load_all_chat_room_repo(
             user_id=user.user_id, repo_id=repo_id, limit=UN_PIN_LIMIT, offset=offset
@@ -157,22 +159,64 @@ async def load_more_chats(
         )
 
     if data is None:
-        return {"status": 200, "message": "DATA LOADED", "data": data}
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="INTERNAL SERVER ERROR",
+        )
+    return {"status": 200, "message": "DATA LOADED", "data": data}
+
+
+@router.post("/pin/{chat_id}", response_model=StandardResponse[None])
+async def pin_chat_room(
+    user: UserDepends,
+    chat_id: Annotated[UUID, Path(title="Chat ID used to identify which chat to pin")],
+    service: Annotated[ChatRoomService, Depends(get_chat_room_service)],
+):
+    result = await service.pin_chat_room(user_id=user.user_id, chat_id=chat_id)
+
+    if result["success"] == True:
+        return {
+            "status": result["status"],
+            "message": result["message"],
+            "data": None,
+        }
     else:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="INTERNAL SERVER ERROR",
         )
 
-@router.post("/pin/{chat_id}", response_model=StandardResponse[None])
-async def pin_chat_room(
+
+@router.delete("/pin/{chat_id}", response_model=StandardResponse[None])
+async def unpin_chat_room(
     user: UserDepends,
     chat_id: Annotated[
-        UUID, Path(title="Chat ID used to identify which chat to pin")
+        UUID, Path(title="Chat ID used to identify which chat to unpin")
     ],
     service: Annotated[ChatRoomService, Depends(get_chat_room_service)],
 ):
-    result = await service.pin_chat_room(user_id=user.user_id, chat_id=chat_id)
+    result = await service.unpin_chat_room(user_id=user.user_id, chat_id=chat_id)
+
+    if result["success"] == True:
+        return {
+            "status": result["status"],
+            "message": result["message"],
+            "data": None,
+        }
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="INTERNAL SERVER ERROR",
+        )
+
+
+@router.get("/chat-name/{chat_id}", response_model=StandardResponse["str"])
+async def get_chat_name(
+    user: UserDepends,
+    chat_id: Annotated[UUID, Path(title="Chat ID used to identify which chat to pin")],
+    service: Annotated[ChatRoomService, Depends(get_chat_room_service)],
+):
+    result = await service.get_chat_title(user_id=user.user_id, chat_id=chat_id)
 
     if result["success"] == True:
         return {

@@ -37,7 +37,7 @@ class PinedChat(Chat):
 
 
 class Chats(BaseModel):
-    pinned: PinedChat
-    all_chats: Chat
+    pinned: list[PinedChat]
+    all_chats: list[Chat]
 
     model_config = ConfigDict(from_attributes=True)
