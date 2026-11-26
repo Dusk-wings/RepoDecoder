@@ -5,6 +5,7 @@ import jwt
 
 from app.core.security import security, jwks_client
 from app.core.config import env_config
+from app.schemas.user import UserDetails
 
 
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -24,18 +25,18 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
 
         user_id = payload.get("sub")
         is_anonymous: bool = payload.get("is_anonymous", False)
-
+        # print(f"----------------USER_ID-------------{user_id}")
         if user_id is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="INVALID AUTHENTICATION CREDENTIALS",
             )
 
-        return {
-            "user_id": user_id,
-            "is_anonymous": is_anonymous,
-            "email": payload.get("email"),
-        }
+        return UserDetails(
+            user_id=user_id,
+            is_anonymous=is_anonymous,
+            email=str(payload.get("email")),
+        )
 
     except jwt.PyJWKClientError:
         raise HTTPException(
