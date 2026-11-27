@@ -103,8 +103,9 @@ class MarkDownParser(Parser, VisionFilePipeline):
                                         e,
                                     )
                                     return match.group(0)
-
+                            logger.warning("[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s", str(urls))
                             for url in urls:
+                                logger.warning("[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s", str(url))
                                 await self._save_image(
                                     file_id=file_id, repo_id=repo_id, url=url
                                 )
