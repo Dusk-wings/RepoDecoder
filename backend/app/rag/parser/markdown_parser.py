@@ -108,15 +108,15 @@ class MarkDownParser(Parser, VisionFilePipeline):
                                 replace_md_image, paragraph_content
                             )
 
-                            logger.warning(
-                                "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
-                                str(urls),
-                            )
+                            # logger.warning(
+                            #     "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
+                            #     str(urls),
+                            # )
                             for url in urls:
-                                logger.warning(
-                                    "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
-                                    str(url),
-                                )
+                                # logger.warning(
+                                #     "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
+                                #     str(url),
+                                # )
                                 await self._save_image(
                                     file_id=file_id, repo_id=repo_id, url=url
                                 )

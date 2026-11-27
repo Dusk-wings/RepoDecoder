@@ -220,7 +220,7 @@ class VisionFilePipeline:
     async def _save_image(self, file_id: uuid.UUID, repo_id: uuid.UUID, url: str):
         """Saves or moves the extracted image to your designated storage."""
         image_details = self._get_image_path(url)
-        logger.warning("[SAVE-IMAGES] IMAGE DETAILS: %s", str(image_details))
+        # logger.warning("[SAVE-IMAGES] IMAGE DETAILS: %s", str(image_details))
         if image_details.get("skip"):
             logger.info(
                 "[VISSION-LLM] Skipping image %s: %s",
@@ -230,13 +230,13 @@ class VisionFilePipeline:
             raise ValueError("[SAVE-IMAGE] UNINTENTED FILE TYPE")
 
         image_file_path = image_details.get("image_path", None)
-        logger.warning("[SAVE-IMAGES] IMAGE FILE PATH: %s", str(image_file_path))
+        # logger.warning("[SAVE-IMAGES] IMAGE FILE PATH: %s", str(image_file_path))
 
         if image_file_path is None:
             raise KeyError("[SAVE-IMAGE] UNABLE TO GET THE FILE TO SAVE")
 
         is_internal : bool = image_details.get("internal", False)
-        logger.warning("[SAVE-IMAGE] IS INTERNAL: %s", str(is_internal))
+        # logger.warning("[SAVE-IMAGE] IS INTERNAL: %s", str(is_internal))
 
         if not is_internal:
             return
@@ -245,7 +245,7 @@ class VisionFilePipeline:
         object_name = (
             f"{repo_id}/{file_id}/{uuid.uuid4()}-{time}{image_file_path.suffix}"
         )
-        logger.warning("[SAVE-IMAGE] OBJECT_NAME: %s", str(object_name))
+        # logger.warning("[SAVE-IMAGE] OBJECT_NAME: %s", str(object_name))
         
         bucket_name = "bucket"
         if env_config.IMAGE_BUCKET_NAME:
