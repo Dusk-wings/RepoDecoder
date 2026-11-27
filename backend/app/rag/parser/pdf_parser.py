@@ -22,8 +22,12 @@ class PdfParser(VisionFilePipeline, Parser):
         max_aspect_ratio: float = 5.0,
         images_scale: float = 2.0,
     ) -> None:
-        super().__init__(
-            min_dim=min_dim, min_pixels=min_pixels, max_aspect_ratio=max_aspect_ratio
+        Parser.__init__(self)
+        VisionFilePipeline.__init__(
+            self,
+            min_dim=min_dim,
+            min_pixels=min_pixels,
+            max_aspect_ratio=max_aspect_ratio,
         )
 
         # Establish output directories at repo root
