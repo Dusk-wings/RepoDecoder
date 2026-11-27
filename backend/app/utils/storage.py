@@ -26,22 +26,25 @@ GENERIC_TYPES = {"application/octet-stream", "text/plain", "application/x-empty"
 
 class BucketStorage:
     @staticmethod
-    def get_mime_type(file_path: Path):
+    def get_mime_type(file_path: Path) -> str:
         try:
-            mime_type = magic.from_file(filename=file_path, mime=True)
-        except Exception as e:
+            mime_type = magic.from_file(filename=str(file_path), mime=True)
+        except Exception:
             logger.warning(
-                "[BUCKET-STORAGE] MAGIC FAILED TO GET THE MIME-TYPE OF THE FILE GETTING THE DEFAULT"
+                "[BUCKET-STORAGE] MAGIC FAILED TO GET THE MIME-TYPE OF THE FILE, USING THE DEFAULT"
             )
             mime_type = None
 
         if not mime_type or mime_type in GENERIC_TYPES:
-            guessed_type, _ = mimetypes.guess_type(file_path)
+            guessed_type, _ = mimetypes.guess_type(str(file_path))
             if guessed_type:
                 mime_type = guessed_type
 
         if not mime_type:
             mime_type = "application/octet-stream"
+
+        return mime_type
+
 
     @staticmethod
     def store_file(
