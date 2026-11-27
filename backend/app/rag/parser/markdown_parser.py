@@ -103,16 +103,24 @@ class MarkDownParser(Parser, VisionFilePipeline):
                                         e,
                                     )
                                     return match.group(0)
-                            logger.warning("[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s", str(urls))
+
+                            paragraph_content = img_pattern.sub(
+                                replace_md_image, paragraph_content
+                            )
+
+                            logger.warning(
+                                "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
+                                str(urls),
+                            )
                             for url in urls:
-                                logger.warning("[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s", str(url))
+                                logger.warning(
+                                    "[MARKDOWN-PARSER] STARING SAVING IMAGE, URLS : %s",
+                                    str(url),
+                                )
                                 await self._save_image(
                                     file_id=file_id, repo_id=repo_id, url=url
                                 )
                             urls = []
-                            paragraph_content = img_pattern.sub(
-                                replace_md_image, paragraph_content
-                            )
 
                         html_img_pattern = re.compile(
                             r'<img\b(?=[^>]*\bsrc\s*=\s*["\']([^"\']*)["\'])'
@@ -147,16 +155,16 @@ class MarkDownParser(Parser, VisionFilePipeline):
                                     )
                                     return match.group(0)
 
-                            for url in urls:
-                                await self._save_image(
-                                    file_id=file_id, repo_id=repo_id, url=url
-                                )
-                            urls = []
 
                             paragraph_content = html_img_pattern.sub(
                                 replace_html_image, paragraph_content
                             )
 
+                            for url in urls:
+                                await self._save_image(
+                                    file_id=file_id, repo_id=repo_id, url=url
+                                )
+                            urls = []
                         # section_content.append(html)
 
                         section_content.append(paragraph_content)
@@ -198,14 +206,14 @@ class MarkDownParser(Parser, VisionFilePipeline):
                                     )
                                     return match.group(0)
 
+
+                            html = html_img_pattern.sub(replace_html_image, html)
+
                             for url in urls:
                                 await self._save_image(
                                     file_id=file_id, repo_id=repo_id, url=url
                                 )
                             urls = []
-
-                            html = html_img_pattern.sub(replace_html_image, html)
-
                         section_content.append(html)
 
                     elif child.type == "fenced_code_block":
