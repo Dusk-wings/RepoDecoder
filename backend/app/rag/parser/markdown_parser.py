@@ -11,8 +11,19 @@ logger = logging.getLogger(__name__)
 
 
 class MarkDownParser(Parser, VisionFilePipeline):
-    def __init__(self):
-        super().__init__()
+    def __init__(
+        self,
+        min_dim: int = 120,
+        min_pixels: int = 25000,
+        max_aspect_ratio: float = 5.0,
+    ):
+        Parser.__init__(self)
+        VisionFilePipeline.__init__(
+            self,
+            min_dim=min_dim,
+            min_pixels=min_pixels,
+            max_aspect_ratio=max_aspect_ratio,
+        )
 
     async def parse_markdown(
         self,
