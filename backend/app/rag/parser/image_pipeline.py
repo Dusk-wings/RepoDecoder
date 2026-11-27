@@ -154,6 +154,14 @@ class VisionFilePipeline:
         logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
         image_details = self._get_image_path(image_url=image_url)
         logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
+        if image_details.get("skip"):
+            logger.info(
+                "[VISSION-LLM] Skipping image %s: %s",
+                image_url,
+                image_details.get("skip_reason"),
+            )
+            raise ValueError("[VISSION-LLM] UNINTENTED FILE TYPE")
+        
         image_input = image_details.get("image_input", None)
         logger.warning("[VISSION-LLM] INPUT, %s", image_input)
 
@@ -163,13 +171,6 @@ class VisionFilePipeline:
         if not env_config.GROQ_API_KEY:
             raise RuntimeError("[VISSION-LLM] GROQ_API_KEY IS NOT CONFIGURED")
 
-        if image_details.get("skip"):
-            logger.info(
-                "[VISSION-LLM] Skipping image %s: %s",
-                image_url,
-                image_details.get("skip_reason"),
-            )
-            raise ValueError("[VISSION-LLM] UNINTENTED FILE TYPE")
 
         client = OpenAI(
             api_key=env_config.GROQ_API_KEY,
@@ -230,7 +231,7 @@ class VisionFilePipeline:
             return
 
         time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        object_name = f"{repo_id}/{file_id}/{uuid.uuid4}-{time}{image_file_path.suffix}"
+        object_name = f"{repo_id}/{file_id}/{uuid.uuid4()}-{time}{image_file_path.suffix}"
 
         bucket_name = "bucket"
         if env_config.IMAGE_BUCKET_NAME:
