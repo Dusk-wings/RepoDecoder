@@ -20,6 +20,7 @@ from app.models.bucket_file import BucketFileType
 logger = logging.getLogger(__name__)
 SKIP_FORMATS = {"GIF", "SVG"}
 
+
 class VisionFilePipeline:
     def __init__(
         self,
@@ -151,9 +152,9 @@ class VisionFilePipeline:
         # repo_id: uuid.UUID,
     ) -> str:
         """Describe a local or remotely hosted image with Groq's vision model."""
-        logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
+        # logger.warning("[VISSION-LLM] IMAGE URL %s", image_url)
         image_details = self._get_image_path(image_url=image_url)
-        logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
+        # logger.warning("[VISSION-LLM] DETAILS, %s", str(image_details))
         if image_details.get("skip"):
             logger.info(
                 "[VISSION-LLM] Skipping image %s: %s",
@@ -161,16 +162,15 @@ class VisionFilePipeline:
                 image_details.get("skip_reason"),
             )
             raise ValueError("[VISSION-LLM] UNINTENTED FILE TYPE")
-        
+
         image_input = image_details.get("image_input", None)
-        logger.warning("[VISSION-LLM] INPUT, %s", image_input)
+        # logger.warning("[VISSION-LLM] INPUT, %s", image_input)
 
         if not image_input:
             raise KeyError("[VISSION-LLM] image_input VALUE IS NOT DEFINED")
 
         if not env_config.GROQ_API_KEY:
             raise RuntimeError("[VISSION-LLM] GROQ_API_KEY IS NOT CONFIGURED")
-
 
         client = OpenAI(
             api_key=env_config.GROQ_API_KEY,
@@ -220,19 +220,33 @@ class VisionFilePipeline:
     async def _save_image(self, file_id: uuid.UUID, repo_id: uuid.UUID, url: str):
         """Saves or moves the extracted image to your designated storage."""
         image_details = self._get_image_path(url)
+        logger.warning("[SAVE-IMAGES] IMAGE DETAILS: %s", str(image_details))
+        if image_details.get("skip"):
+            logger.info(
+                "[VISSION-LLM] Skipping image %s: %s",
+                url,
+                image_details.get("skip_reason"),
+            )
+            raise ValueError("[SAVE-IMAGE] UNINTENTED FILE TYPE")
+
         image_file_path = image_details.get("image_path", None)
+        logger.warning("[SAVE-IMAGES] IMAGE FILE PATH: %s", str(image_file_path))
 
         if image_file_path is None:
             raise KeyError("[SAVE-IMAGE] UNABLE TO GET THE FILE TO SAVE")
 
-        is_internal = image_details.get("internal", False)
+        is_internal : bool = image_details.get("internal", False)
+        logger.warning("[SAVE-IMAGE] IS INTERNAL: %s", str(is_internal))
 
         if not is_internal:
             return
 
         time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        object_name = f"{repo_id}/{file_id}/{uuid.uuid4()}-{time}{image_file_path.suffix}"
-
+        object_name = (
+            f"{repo_id}/{file_id}/{uuid.uuid4()}-{time}{image_file_path.suffix}"
+        )
+        logger.warning("[SAVE-IMAGE] OBJECT_NAME: %s", str(object_name))
+        
         bucket_name = "bucket"
         if env_config.IMAGE_BUCKET_NAME:
             bucket_name = env_config.IMAGE_BUCKET_NAME
