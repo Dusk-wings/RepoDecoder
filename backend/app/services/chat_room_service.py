@@ -297,7 +297,11 @@ class ChatRoomService:
                 select(func.count(Chats.chat_id))
                 .select_from(Chats)
                 .join(UserRepo, Chats.user_repo_id == UserRepo.user_repo_id)
-                .where(UserRepo.repo_id == repo_id, UserRepo.user_id == user_id)
+                .where(
+                    UserRepo.repo_id == repo_id,
+                    UserRepo.user_id == user_id,
+                    Chats.deleted.is_(False),
+                )
             )
 
         result = await self.db.execute(stmt)
@@ -462,7 +466,7 @@ class ChatRoomService:
             content = ""
             while max_retry > 0:
                 content = await self._give_chat_a_title(first_message=first_message)
-                
+
                 if content:
                     content = content.strip()[:150]
                     break
