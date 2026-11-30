@@ -26,6 +26,7 @@ from app.models.bucket_file import BucketFileType, BucketType
 from app.models.chats import Chats
 from app.models.user_repo import UserRepo
 from app.models.repo_file import RepoFile
+from app.models.repository import Repository
 
 from app.utils.storage import BucketStorage
 from app.core.config import env_config
@@ -66,7 +67,7 @@ class ChatService:
 
     async def save_chat_to_db(
         self, query: str, response: str, model: str, chat_id: UUID, user_id: UUID
-    ) -> tuple[UUID, UUID]:
+    ) -> tuple[UUID, UUID, str]:
 
         owns_chat = (
             select(1)
@@ -91,18 +92,26 @@ class ChatService:
             if conversation_id is None:
                 raise ServerError("FAILED TO SAVE THE CONVERSATION")
 
-            repo_id = await self.db.scalar(
-                select(UserRepo.repo_id)
+            data = await self.db.execute(
+                select(UserRepo.repo_id, Repository.repo_full_name)
                 .select_from(Conversation)
                 .join(Chats, Chats.chat_id == Conversation.chat_id)
                 .join(UserRepo, UserRepo.user_repo_id == Chats.user_repo_id)
-                .where(Conversation.conversation_id == conversation_id)
+                .join(Repository, Repository.repo_id == UserRepo.repo_id)
+                .where(
+                    Conversation.conversation_id == conversation_id,
+                    # UserRepo.is_deleted.is_(False),
+                )
             )
 
-            if not repo_id:
+            result = data.one_or_none()
+            print(result)
+            if not result:
                 raise ServerError("FAILED TO RETRIEVE REPO ID FOR THE CONVERSATION")
 
-            return conversation_id, repo_id
+            repo_id, repo_full_name = result
+
+            return conversation_id, repo_id, repo_full_name
         except SQLAlchemyError:
             await self.db.rollback()
             raise
@@ -145,16 +154,22 @@ class ChatService:
 
     async def validate_operation(
         self, user_id: UUID, conversation_id: UUID
-    ) -> tuple[UUID, UUID]:
+    ) -> tuple[UUID, UUID, str]:
         try:
             stmt = (
-                select(UserRepo.repo_id, Conversation.conversation_id)
+                select(
+                    UserRepo.repo_id,
+                    Conversation.conversation_id,
+                    Repository.repo_full_name,
+                )
                 .select_from(Conversation)
                 .join(Chats, Chats.chat_id == Conversation.chat_id)
                 .join(UserRepo, UserRepo.user_repo_id == Chats.user_repo_id)
+                .join(Repository, Repository.repo_id == UserRepo.repo_id)
                 .where(
                     Conversation.conversation_id == conversation_id,
                     UserRepo.user_id == user_id,
+                    # UserRepo.is_deleted.is_(False),
                 )
             )
 
@@ -447,11 +462,20 @@ class ChatService:
             raise
 
     async def context_formatter(
-        self, context: Iterable[Mapping[str, Any]], repo_id: UUID
+        self,
+        context: Iterable[Mapping[str, Any]],
+        user_name: str,
+        logged_in: bool,
+        repo_name: str,
+        repo_id: UUID,
     ) -> str:
         bucket_name = env_config.IMAGE_BUCKET_NAME
         formatted_sources: list[str] = []
         signed_url_cache: dict[tuple[UUID, str], str] = {}
+
+        formatted_sources.append(
+            f"User Name: {user_name}\nIs Authenticated: {"YES" if logged_in else "NO [Anonymous Auth]" }\nCurrent Repo: {repo_name}"
+        )
 
         for item in context:
             if not isinstance(item, Mapping):
@@ -720,6 +744,7 @@ class ChatService:
         # model: str,
         chat_id: UUID,
         user_id: UUID,
+        user_name: str,
         is_anonymous: bool,
         stop_event: asyncio.Event,
         conversation_id: UUID | None = None,
@@ -749,11 +774,11 @@ class ChatService:
             raise ServerError(message="THE SYSTEM IS TEMPORARY DOWN")
 
         if not conversation_id:
-            conversation_id, repo_id = await self.save_chat_to_db(
+            conversation_id, repo_id, repo_full_name = await self.save_chat_to_db(
                 query=query, response="", model=model, chat_id=chat_id, user_id=user_id
             )
         else:
-            repo_id, _ = await self.validate_operation(
+            repo_id, _, repo_full_name = await self.validate_operation(
                 user_id=user_id, conversation_id=conversation_id
             )
             await self.update_chat(
@@ -798,7 +823,13 @@ class ChatService:
                 top_chunks=top_chunk,
             )
 
-            context = await self.context_formatter(retrieved_content, repo_id)
+            context = await self.context_formatter(
+                context=retrieved_content,
+                user_name=user_name,
+                logged_in=not is_anonymous,
+                repo_name=repo_full_name,
+                repo_id=repo_id,
+            )
             converted_his = [str(his) for his in history]
             token_cost = await self.rate_limiter.count_token(
                 user_prompt=query, history=converted_his, retrived_content=context
@@ -813,6 +844,7 @@ class ChatService:
                     user_id=user_id, is_annoymous=is_anonymous, cost=token_cost
                 )
             except HTTPError:
+                logger.warning("[CHAT-SERVICE-RATE-LIMIT] USER HIT THE RATE-LIMIT")
                 raise
             except Exception:
                 raise ServerError(message="INTERNAL SERVER ERROR")
@@ -873,7 +905,11 @@ class ChatService:
                             )
                             retrieved_content = retrieved_content[:top_chunk]
                             context = await self.context_formatter(
-                                retrieved_content, repo_id
+                                context=retrieved_content,
+                                user_name=user_name,
+                                repo_name=repo_full_name,
+                                logged_in=not is_anonymous,
+                                repo_id=repo_id,
                             )
                             messages = self.generator.generate_chat_content(
                                 user_message=query,
@@ -930,7 +966,11 @@ class ChatService:
 
                                 retrieved_content = retrieved_content[:top_chunk]
                                 context = await self.context_formatter(
-                                    retrieved_content, repo_id
+                                    context=retrieved_content,
+                                    repo_id=repo_id,
+                                    logged_in=not is_anonymous,
+                                    user_name=user_name,
+                                    repo_name=repo_full_name,
                                 )
                                 messages = self.generator.generate_chat_content(
                                     user_message=query,
