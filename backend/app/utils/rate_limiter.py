@@ -57,7 +57,7 @@ class TokenBucketRateLimiting:
         refill_rate = self.ANON_REFILL_RATE if is_annoymous else self.SIGN_REFILL_RATE
 
         # ip = request.headers.get("x-verified-client-ip", None)
-        identifier = f"{is_annoymous}:{str(user_id)}"
+        identifier = f"anon:{is_annoymous}:{str(user_id)}"
 
         bucket_key = f"rate_limit:{identifier}"
 
