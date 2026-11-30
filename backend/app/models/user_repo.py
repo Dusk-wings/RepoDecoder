@@ -1,10 +1,20 @@
 from app.core.db import Base
-from sqlalchemy import ForeignKey, Boolean, UUID, func, DateTime, UniqueConstraint
+from sqlalchemy import (
+    ForeignKey,
+    Boolean,
+    UUID,
+    func,
+    DateTime,
+    Index,
+    text,
+    Enum as SQLEnum,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import TYPE_CHECKING
 from datetime import datetime
 import uuid
 
+from app.models.repository import RepoStatus
 
 if TYPE_CHECKING:
     from app.models.repository import Repository
@@ -16,7 +26,13 @@ if TYPE_CHECKING:
 class UserRepo(Base):
     __tablename__ = "user_repo"
     __table_args__ = (
-        UniqueConstraint("repo_id", "user_id", "is_deleted", name="unique_user_repo"),
+        Index(
+            "unique_active_user_repo",
+            "repo_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_deleted = False"),
+        ),
     )
 
     user_repo_id: Mapped[uuid.UUID] = mapped_column(
@@ -35,6 +51,11 @@ class UserRepo(Base):
         ForeignKey("repository.repo_id", ondelete="CASCADE"),
         nullable=False,
     )
+    # status: Mapped[str] = mapped_column(
+    #     SQLEnum(RepoStatus, name="status_enum"),
+    #     nullable=False,
+    #     default=RepoStatus.processing,
+    # )
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
