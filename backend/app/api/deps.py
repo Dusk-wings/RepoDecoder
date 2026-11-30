@@ -23,8 +23,22 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
             options={"verify_iss": True},
         )
 
+        # print(payload)
+
         user_id = payload.get("sub")
         is_anonymous: bool = payload.get("is_anonymous", False)
+        
+        user_metadata = payload.get("user_metadata", {})
+
+        user_name = user_metadata.get("full_name", "")
+        user_email: str = payload.get("email", "")
+
+        if not user_name and not user_email:
+            user_name = "Anonymous"
+
+        if not user_name and user_email:
+            user_name = user_email.split("@", 1)[0]
+
         # print(f"----------------USER_ID-------------{user_id}")
         if user_id is None:
             raise HTTPException(
@@ -35,7 +49,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         return UserDetails(
             user_id=user_id,
             is_anonymous=is_anonymous,
-            email=str(payload.get("email")),
+            email=user_email,
+            user_name=user_name
         )
 
     except jwt.PyJWKClientError:
