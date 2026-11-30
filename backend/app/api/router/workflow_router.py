@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, Path, HTTPException, status
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,6 +66,11 @@ async def start_workflow(
         )
 
     if response.get("success") == True:
+        if not user.is_anonymous:
+            await workflow.start_ingest_service(
+                github_url=repo_url, user_id=user.user_id
+            )
+            
         return {
             "status": response.get("status"),
             "message": response.get("message"),
@@ -100,4 +105,26 @@ async def get_user_repos(
             "status": response.get("status"),
             "message": response.get("message"),
             "data": response.get("data"),
+        }
+
+
+@router.delete("/delete-repo/{repo_id}", response_model=StandardResponse[None])
+async def delete_user_repo(
+    user: Annotated[UserDetails, Depends(get_current_user)],
+    repo_id: Annotated[UUID, Path()],
+    workflow: Annotated[WorkflowService, Depends(get_workflow_service)],
+):
+    if user.is_anonymous:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="NOT ALLOWED TO DELETE REPO, LOGIN TO DO SO",
+        )
+
+    response = await workflow.delete_repo(user_id=user.user_id, repo_id=repo_id)
+
+    if response.get("success") == True:
+        return {
+            "status": response.get("status"),
+            "message": response.get("message"),
+            "data": None,
         }
