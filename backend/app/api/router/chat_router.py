@@ -24,6 +24,7 @@ from app.schemas.response import StandardResponse
 
 from app.api.deps import get_current_user
 from app.core.db import get_database
+from app.errors.http_error import HTTPError
 
 from app.services.chat_service import ChatService
 from app.services.chat_room_service import ChatRoomService
@@ -97,6 +98,16 @@ async def generate_response(
                 is_anonymous=user.is_anonymous,
                 first_msg=query,
             )
+        except HTTPError as e:
+            yield json.dumps(
+                {
+                    "type": "error",
+                    "status": "unexpected_error",
+                    "status_code": e.status,
+                    "content": e.message.lower().capitalize(),
+                }
+            ) + "\n"
+            return
         except Exception:
             logger.exception("Unable to create chat room for streamed completion")
             yield json.dumps(
@@ -139,11 +150,7 @@ async def generate_response(
     watcher = asyncio.create_task(
         watch_disconnect(request=request, cancel_event=cancel_event)
     )
-    if (
-        is_new_chat
-        and room_service is not None
-        and background_task
-    ):
+    if is_new_chat and room_service is not None and background_task:
         try:
             print("STARTING BACKGROUND JOB")
             background_task.add_task(
@@ -163,6 +170,7 @@ async def generate_response(
             stop_event=cancel_event,
             conversation_id=conversation_id,
             is_anonymous=is_anonymous,
+            user_name=user.user_name,
         ):
 
             yield json.dumps(chunk, ensure_ascii=False, default=str) + "\n"
