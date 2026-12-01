@@ -15,7 +15,9 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import React from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import {
   RegistrationValidation,
   LoginValidation,
@@ -35,6 +37,8 @@ import { Dialog, DialogTrigger } from "./ui/dialog";
 import TurnstilePopUp from "./turnstilePopUp";
 import AlertPopup from "./alertPopup";
 import { MailExclamationPoint } from "lucide-react";
+import { Skeleton } from "./ui/skeleton";
+import { Subscription } from "@supabase/supabase-js";
 
 interface Props {
   authenticationType: "SINGIN" | "SINGUP";
@@ -75,6 +79,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   }, [seconds]);
 
   const [showPassword, setShowPassword] = React.useState(false);
+  const [isAnonymous, setIsAnonymous] = React.useState<boolean | null>(null);
   const [navigatingToGoogle, setNavigatingToGoogle] = React.useState(false);
   const [pendingData, setPendingData] =
     React.useState<RegistrationValidation | null>(null);
@@ -91,6 +96,50 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   const pathName = usePathname();
 
   const [isPending, startTransition] = React.useTransition();
+  const [checkUserState, setCheckUserState] = React.useState(true);
+
+  React.useEffect(() => {
+    const supabase = createSupabaseClient();
+    let mounted = true;
+    let subscription: Subscription | null = null;
+    try {
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!mounted) return;
+        setIsAnonymous(Boolean(session?.user.is_anonymous));
+        setCheckUserState(false);
+      });
+      subscription = data.subscription;
+    } catch (e) {
+      console.error(e);
+    }
+
+    async function checkUser() {
+      try {
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser();
+
+        if (error) throw error;
+        if (mounted) setIsAnonymous(Boolean(user?.is_anonymous));
+      } catch (error: unknown) {
+        console.error(
+          "Unable to determine the authentication user's account type:",
+          error,
+        );
+        if (mounted) setIsAnonymous(false);
+      } finally {
+        if (mounted) setCheckUserState(false);
+      }
+    }
+
+    void checkUser();
+
+    return () => {
+      mounted = false;
+      if (subscription) subscription.unsubscribe();
+    };
+  }, []);
 
   const formDisabled =
     isPending || navigatingToGoogle || isSubmitting || processing;
@@ -120,17 +169,18 @@ export default function AuthenticationForm({ authenticationType }: Props) {
 
       const result = await singIn(formData);
 
-      if (!result.success) {
-        if (result.error == "email-confirmation") {
-          setEmail(data.email);
-          setShowEmailAlert(true);
-        } else {
-          setError("root", {
-            type: result.error,
-            message: result.message,
-          });
+      if (result)
+        if (!result.success) {
+          if (result.error == "email-confirmation") {
+            setEmail(data.email);
+            setShowEmailAlert(true);
+          } else {
+            setError("root", {
+              type: result.error,
+              message: result.message,
+            });
+          }
         }
-      }
     }
   };
 
@@ -152,17 +202,18 @@ export default function AuthenticationForm({ authenticationType }: Props) {
 
     const result = await singUp(formData, token);
 
-    if (!result.success) {
-      if (result.error == "email-confirmation") {
-        setEmail(data.email);
-        setShowEmailAlert(true);
-      } else {
-        setError("root", {
-          type: result.error,
-          message: result.message,
-        });
+    if (result)
+      if (!result.success) {
+        if (result.error == "email-confirmation") {
+          setEmail(data.email);
+          setShowEmailAlert(true);
+        } else {
+          setError("root", {
+            type: result.error,
+            message: result.message,
+          });
+        }
       }
-    }
   };
 
   const onCaptchaSuccess = async () => {
@@ -170,12 +221,13 @@ export default function AuthenticationForm({ authenticationType }: Props) {
       setProcessing(true);
       if (showCAPTCHA == "anon_signin") {
         const result = await signInAnonymously(token);
-        if (!result.success) {
-          setError("root", {
-            type: "anon-error",
-            message: result.message,
-          });
-        }
+        if (result)
+          if (!result.success) {
+            setError("root", {
+              type: "anon-error",
+              message: result.message,
+            });
+          }
       } else {
         if (!pendingData) {
           setError("root", {
@@ -274,7 +326,11 @@ export default function AuthenticationForm({ authenticationType }: Props) {
                   variant="warning"
                   icon={MailExclamationPoint}
                 >
-                  <Button type="button" onClick={resendEmail} disabled={seconds > 0}>
+                  <Button
+                    type="button"
+                    onClick={resendEmail}
+                    disabled={seconds > 0}
+                  >
                     {seconds > 0 ? `Resend (${seconds})` : "Resend"}
                   </Button>
                 </AlertPopup>
@@ -393,35 +449,43 @@ export default function AuthenticationForm({ authenticationType }: Props) {
           </form>
         </CardContent>
         <CardFooter>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 w-full">
             <GoogleButton
               disableActions={() => {
                 setNavigatingToGoogle(true);
               }}
               disabled={isPending}
             />
-            <div className="flex flex-col justify-center items-center gap-1">
-              <DialogTrigger asChild>
-                <Button
-                  className="p-4 w-full flex gap-2"
-                  variant="outline"
-                  disabled={formDisabled}
-                  onClick={() => {
-                    setShowCAPTCHA("anon_signin");
-                    setOpen(true);
-                  }}
-                >
-                  <span>
-                    <AlienIcon size={28} weight="fill" />
-                  </span>
-                  Continue as Guest
-                </Button>
-              </DialogTrigger>
-              <p className="text-center font-stretch-extra-condensed  text-zinc-700 dark:text-zinc-300 text-xs">
-                Stateless demo, Rate-limited preview, Sign up for RAG with
-                higher context & memory
-              </p>
-            </div>
+            {checkUserState ? (
+              <Skeleton className="h-10 w-full" />
+            ) : isAnonymous === true ? (
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/chat">Go back</Link>
+              </Button>
+            ) : isAnonymous === false ? (
+              <div className="flex flex-col justify-center items-center gap-1">
+                <DialogTrigger asChild>
+                  <Button
+                    className="p-4 w-full flex gap-2"
+                    variant="outline"
+                    disabled={formDisabled}
+                    onClick={() => {
+                      setShowCAPTCHA("anon_signin");
+                      setOpen(true);
+                    }}
+                  >
+                    <span>
+                      <AlienIcon size={28} weight="fill" />
+                    </span>
+                    Continue as Guest
+                  </Button>
+                </DialogTrigger>
+                <p className="text-center font-stretch-extra-condensed  text-zinc-700 dark:text-zinc-300 text-xs">
+                  Stateless demo, Rate-limited preview, Sign up for RAG with
+                  higher context & memory
+                </p>
+              </div>
+            ) : null}
             <div className="flex justify-center items-center">
               <p>
                 {authenticationType == "SINGIN"
