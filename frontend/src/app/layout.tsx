@@ -3,18 +3,19 @@ import {
   Geist,
   Geist_Mono,
   Roboto_Slab,
-  Public_Sans,
-  Outfit,
-  Oxanium,
-  IBM_Plex_Sans,
-  Space_Grotesk, Inter, DM_Sans, Noto_Serif } from "next/font/google";
+  DM_Sans,
+  Noto_Serif,
+} from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/themeProvider";
 
-const dmSans = DM_Sans({subsets:['latin'],variable:'--font-sans'});
+const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
-const notoSerifHeading = Noto_Serif({subsets:['latin'],variable:'--font-heading'});
+const notoSerifHeading = Noto_Serif({
+  subsets: ["latin"],
+  variable: "--font-heading",
+});
 
 const robotoSlab = Roboto_Slab({
   subsets: ["latin"],
