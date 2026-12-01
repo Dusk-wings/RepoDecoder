@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@source "../../node_modules/streamdown/dist/*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -84,6 +86,7 @@
   --text-error: oklch(51.743% 0.21167 28.242);
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.3);
+  --logo-shadow: rgba(252, 120, 28, 0.75);
 }
 
 .dark {
@@ -119,6 +122,8 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.547 0.021 43.1);
   --text-error: oklch(47.386% 0.19375 28.076);
+  --logo-shadow: 2px 3px 5px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.12);;
 }
 
 @layer base {
