@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "./ui/button";
 import { GoogleLogoIcon } from "@phosphor-icons/react";
 import { Spinner } from "./ui/spinner";
+import { googleOAuth } from "@/actions/auth.actions";
 
 interface Props {
   disableActions: () => void;
@@ -20,19 +20,15 @@ export default function GoogleButton({ disableActions, disabled }: Props) {
     setError("");
     setLoading(true);
 
-    const supabase = createClient();
+    const { url } = await googleOAuth();
 
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/authentication/callback?next=/dashboard`,
-      },
-    });
-
-    if (error) {
+    if (!url) {
       console.error("GOOGLE OAUTH FAILED");
       setError("Unable to continue with Google. Please try again.");
+    } else {
+      window.location.href = url;
     }
+
 
     // setLoading(false);
   }
