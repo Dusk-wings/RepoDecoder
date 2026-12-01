@@ -1,4 +1,5 @@
-import { GalleryVerticalEnd } from "lucide-react";
+import { LoginAuthGuard } from "@/components/loginAuthGurad";
+import AppLogo from "@/components/logo";
 import React from "react";
 
 export default async function AuthPage({
@@ -7,16 +8,15 @@ export default async function AuthPage({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <a href="#" className="flex items-center gap-2 self-center font-medium">
-          <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <GalleryVerticalEnd className="size-4" />
+    <React.Suspense>
+      <LoginAuthGuard>
+        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
+          <div className="flex w-full max-w-sm flex-col gap-6">
+            <AppLogo place="center" />
+            {children}
           </div>
-          Repo Decoder.
-        </a>
-        {children}
-      </div>
-    </div>
+        </div>
+      </LoginAuthGuard>
+    </React.Suspense>
   );
 }
