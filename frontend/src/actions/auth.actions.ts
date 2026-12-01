@@ -98,7 +98,7 @@ export async function singIn(formData: FormData) {
     }
   }
 
-  redirect("/dashboard");
+  redirect("/chat");
 }
 
 export async function singUp(formData: FormData, token: string) {
@@ -120,10 +120,52 @@ export async function singUp(formData: FormData, token: string) {
     const supaBase = await createClient();
     const safe_data = data.data;
 
-    const { data: authData, error } = await supaBase.auth.signUp({
-      email: String(safe_data.email),
-      password: String(safe_data.password),
-    });
+    const {
+      data: { user },
+    } = await supaBase.auth.getUser();
+
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    const redirectTo = `${siteUrl}/api/authentication/callback?next=/chat`;
+
+    let authFlow: "updateUser" | "signUp" | null = null;
+    let authData:
+      | Awaited<ReturnType<typeof supaBase.auth.updateUser>>["data"]
+      | Awaited<ReturnType<typeof supaBase.auth.signUp>>["data"]
+      | null = null;
+    let error:
+      | Awaited<ReturnType<typeof supaBase.auth.updateUser>>["error"]
+      | Awaited<ReturnType<typeof supaBase.auth.signUp>>["error"]
+      | null = null;
+
+    if (user) {
+      if (user.is_anonymous) {
+        authFlow = "updateUser";
+        const res = await supaBase.auth.updateUser(
+          {
+            email: safe_data.email,
+            password: safe_data.password,
+          },
+          { emailRedirectTo: redirectTo },
+        );
+        authData = res.data;
+        error = res.error;
+      } else {
+        return {
+          success: false,
+          error: "sign-up",
+          message: "ALREADY AUTHENTICATED",
+        };
+      }
+    } else {
+      authFlow = "signUp";
+      const res = await supaBase.auth.signUp({
+        email: String(safe_data.email),
+        password: String(safe_data.password),
+        options: { emailRedirectTo: redirectTo },
+      });
+      authData = res.data;
+      error = res.error;
+    }
 
     if (error) {
       console.error("SIGN UP FAILED:", error);
@@ -161,7 +203,7 @@ export async function singUp(formData: FormData, token: string) {
       }
     }
 
-    if (!authData.session) {
+    if (authFlow === "updateUser") {
       return {
         success: false,
         error: "email-confirmation",
@@ -169,7 +211,17 @@ export async function singUp(formData: FormData, token: string) {
       };
     }
 
-    redirect("/dashboard");
+    const session = authData && "session" in authData ? authData.session : null;
+
+    if (!session) {
+      return {
+        success: false,
+        error: "email-confirmation",
+        message: "Please check your email for a confirmation link.",
+      };
+    }
+
+    redirect("/chat");
   } else {
     return {
       success: false,
@@ -215,7 +267,7 @@ export async function signInAnonymously(token: string | null) {
     };
   }
 
-  redirect("/dashboard");
+  redirect("/chat");
 }
 
 export async function resendConfirmationEmail(rawEmail: string) {
@@ -246,7 +298,7 @@ export async function resendConfirmationEmail(rawEmail: string) {
     type: "signup",
     email,
     options: {
-      emailRedirectTo: `${origin}/auth/callback`,
+      emailRedirectTo: `${origin}/api/authentication/callback?next=/chat`,
     },
   });
 
@@ -273,4 +325,57 @@ export async function resendConfirmationEmail(rawEmail: string) {
     message:
       "If an unconfirmed account exists for this email, a confirmation link has been sent.",
   };
+}
+
+export async function googleOAuth() {
+  const supaBase = await createClient();
+  console.log("TRYING");
+
+  const {
+    data: { user },
+  } = await supaBase.auth.getUser();
+
+  console.log("TRYED");
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const redirectTo = `${siteUrl}/api/authentication/callback?next=/chat`;
+
+  if (user?.is_anonymous) {
+    const { data, error } = await supaBase.auth.linkIdentity({
+      provider: "google",
+      options: { redirectTo },
+    });
+
+    if (error) {
+      console.error("GOOGLE LINK FAILED:", error);
+      return { url: null };
+    }
+
+    return { url: data.url };
+  } else {
+    console.log("REDIRECTING");
+    const { data, error } = await supaBase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo },
+    });
+
+    if (error) {
+      console.error("GOOGLE SIGN-IN FAILED:", error);
+      return { url: null };
+    }
+
+    return { url: data.url };
+  }
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    console.error("SIGN OUT FAILED:", error.message);
+    return false;
+  }
+
+  return true;
 }
