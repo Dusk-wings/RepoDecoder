@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { GithubLogoIcon } from "@phosphor-icons/react";
+import { ChartNoAxesCombined, Plus } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -10,10 +11,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
   SidebarHeader,
-  SidebarInput,
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -58,6 +56,8 @@ export function ChatSidebar({
   accountProfile: AccountProfileUser | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isNavigatingToEvaluation, startEvaluationNavigation] = useTransition();
   const { setOpenMobile } = useSidebar();
   const dispatch = useDispatch<AppDispatch>();
   const conversations = useSelector(
@@ -83,8 +83,6 @@ export function ChatSidebar({
   const pendingChatActions = useSelector(
     (state: RootState) => state.chat.pendingChatActions,
   );
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const selectedRepository = repositories.find(
@@ -104,25 +102,28 @@ export function ChatSidebar({
   const conversationsById = new Map(
     conversations.map((conversation) => [conversation.id, conversation]),
   );
-  const matchesSearch = (conversation: Conversation) =>
-    conversation.repositoryId === selectedRepositoryId &&
-    conversation.title.toLowerCase().includes(search.trim().toLowerCase());
+  const belongsToSelectedRepository = (conversation: Conversation) =>
+    conversation.repositoryId === selectedRepositoryId;
   const pinnedChatIds = rooms?.pinned ?? [];
   const recentChatIds = rooms?.unpinned ?? [];
   const pinnedConversations = pinnedChatIds.flatMap((chatId) => {
     const conversation = conversationsById.get(chatId);
-    return conversation && matchesSearch(conversation) ? [conversation] : [];
+    return conversation && belongsToSelectedRepository(conversation)
+      ? [conversation]
+      : [];
   });
   const recentConversations = recentChatIds.flatMap((chatId) => {
     const conversation = conversationsById.get(chatId);
-    return conversation && matchesSearch(conversation) ? [conversation] : [];
+    return conversation && belongsToSelectedRepository(conversation)
+      ? [conversation]
+      : [];
   });
   const listedChatIds = new Set([...pinnedChatIds, ...recentChatIds]);
   const locallyKnownRecentConversations = conversations.filter(
     (conversation) =>
       !conversation.pinned &&
       !listedChatIds.has(conversation.id) &&
-      matchesSearch(conversation),
+      belongsToSelectedRepository(conversation),
   );
   recentConversations.unshift(...locallyKnownRecentConversations);
   const isLoadingChatRooms =
@@ -170,10 +171,6 @@ export function ChatSidebar({
       if (key === "k" && !event.shiftKey) {
         event.preventDefault();
         startNewChat();
-      } else if (key === "f" && !event.shiftKey) {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
       }
     }
 
@@ -313,22 +310,6 @@ export function ChatSidebar({
         </SidebarHeader>
 
         <SidebarContent className="overflow-hidden">
-          <SidebarGroup className="shrink-0 px-2 pb-0 pt-2">
-            <SidebarGroupContent>
-              <label className="relative block">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <SidebarInput
-                  ref={searchInputRef}
-                  aria-label="Search conversations"
-                  placeholder="Search chats (⌘/Ctrl F)"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="pl-8"
-                />
-              </label>
-            </SidebarGroupContent>
-          </SidebarGroup>
-
           <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
             {(actionError || rooms?.error) && (
               <div className="px-3 py-2">
@@ -384,7 +365,42 @@ export function ChatSidebar({
         </SidebarContent>
 
         <SidebarSeparator />
-        <SidebarFooter className="p-3">
+        <SidebarFooter className="gap-2 p-3">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-8 flex-1 justify-start gap-2"
+              disabled={isNavigatingToEvaluation}
+              onClick={() => {
+                setOpenMobile(false);
+                startEvaluationNavigation(() => {
+                  router.push("/evaluation/retrieval");
+                });
+              }}
+            >
+              {isNavigatingToEvaluation ? (
+                <Spinner />
+              ) : (
+                <ChartNoAxesCombined aria-hidden="true" />
+              )}
+              {isNavigatingToEvaluation ? "Opening evaluation…" : "Evaluation"}
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="icon"
+              aria-label="View RepoDecoder on GitHub"
+              title="View RepoDecoder on GitHub"
+            >
+              <a
+                href="https://github.com/Dusk-wings/RepoDecoder"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <GithubLogoIcon />
+              </a>
+            </Button>
+          </div>
           {accountProfile && <AccountProfile user={accountProfile} />}
         </SidebarFooter>
       </Sidebar>
