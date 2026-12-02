@@ -16,6 +16,7 @@ from app.rag.generator.generator import Generator
 from app.api.router.workflow_router import router as workflow_router
 from app.api.router.chat_router import router as chat_router
 from app.api.router.chat_room_router import router as chat_room_router
+from app.api.router.evaluation_matrix_router import router as eval_router
 
 from app.errors.app_error import AppError
 from app.utils.exception_handler import app_error_handler
@@ -71,3 +72,4 @@ async def validate_user():
 app.include_router(workflow_router)
 app.include_router(chat_router)
 app.include_router(chat_room_router)
+app.include_router(eval_router)
