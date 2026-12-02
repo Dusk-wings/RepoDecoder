@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+type BackendProxyOptions = {
+  cacheControl?: string;
+};
+
 export function getBackendUrl(path: string) {
   const baseUrl = process.env.BACKEND_API_URL ?? "http://127.0.0.1:8000";
   return `${baseUrl.replace(/\/+$/, "")}${path}`;
@@ -9,6 +13,7 @@ export function getBackendUrl(path: string) {
 export async function proxyBackendRequest(
   path: string,
   init: RequestInit,
+  options: BackendProxyOptions = {},
 ): Promise<Response> {
   const supabase = await createClient();
   const {
@@ -64,7 +69,12 @@ export async function proxyBackendRequest(
     const responseHeaders = new Headers();
     const contentType = response.headers.get("content-type");
     if (contentType) responseHeaders.set("content-type", contentType);
-    responseHeaders.set("cache-control", "no-store, no-transform");
+    responseHeaders.set(
+      "cache-control",
+      response.ok && options.cacheControl
+        ? `${options.cacheControl}, no-transform`
+        : "no-store, no-transform",
+    );
 
     return new Response(response.body, {
       status: response.status,
