@@ -5,8 +5,9 @@ import type {
   RefObject,
   SubmitEventHandler,
 } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowUp, Code2, FileCode2, Sparkles, Square } from "lucide-react";
+import { ArrowUp, FileCode2, ServerCog, Sparkles, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
@@ -34,7 +35,7 @@ const suggestions = [
     prompt: "What are the main things this codebase can do?",
   },
   {
-    icon: Code2,
+    icon: ServerCog,
     title: "Understand the tech",
     prompt: "What languages, frameworks, and tools does this repository use?",
   },
@@ -131,6 +132,10 @@ export function ChatMainPanel({
     onCancelResponse: cancelResponse,
   },
 }: ChatMainPanelProps) {
+  useEffect(() => {
+    document.title = activeConversation?.title?.trim() || "RepoDecoder";
+  }, [activeConversation?.title]);
+
   return (
     <>
       <SidebarInset className="min-h-0 overflow-hidden">
