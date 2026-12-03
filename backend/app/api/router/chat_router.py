@@ -174,6 +174,19 @@ async def generate_response(
         ):
 
             yield json.dumps(chunk, ensure_ascii=False, default=str) + "\n"
+    except HTTPError as e:
+        logger.warning(
+            "Chat request failed with HTTP status %s: %s", e.status, e.message
+        )
+        yield json.dumps(
+            {
+                "type": "error",
+                "status": "rate_limited" if e.status == 429 else "error",
+                "status_code": e.status,
+                "content": e.message,
+            },
+            ensure_ascii=False,
+        ) + "\n"
     except Exception:
         logger.exception("Unexpected error while streaming chat completion")
         yield json.dumps(
