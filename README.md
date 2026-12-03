@@ -263,7 +263,7 @@ Both anonymous and registered users can view these pages after signing in.
 
 ### Prerequisites
 
-- Python `<3.x>` and Node.js `<version>`
+- Python `<3.x>` and Node.js `<v22.x>`
 - Pandoc installed on the system, required by PyPandoc
 - A Supabase project
 - An Upstash Redis database
