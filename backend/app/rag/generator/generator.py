@@ -1,4 +1,5 @@
 import openai
+import tiktoken
 from supabase import AsyncClient
 import json
 from uuid import UUID
@@ -36,6 +37,11 @@ class Generator:
 
     def list_models(self):
         return self.models
+
+    def _count_output_tokens(self, content_chunks: list[str]) -> int:
+        return len(
+            tiktoken.get_encoding("cl100k_base").encode("".join(content_chunks))
+        )
 
     def generate_chat_content(
         self,
@@ -168,7 +174,6 @@ class Generator:
                     "content": "The AI service returned an empty response.",
                 }
 
-
             return {
                 "type": "success",
                 "status": "success",
@@ -179,7 +184,7 @@ class Generator:
         except openai.RateLimitError as e:
             logger.exception(f"[LLM]: {e}")
             status_code = getattr(e, "status_code", None) or 429
-            
+
             data = {
                 "type": "error",
                 "status": "rate_limited",
@@ -233,6 +238,7 @@ class Generator:
                 "status": "unsupported_model",
                 "status_code": 400,
                 "content": f"Model '{model}' is not supported.",
+                "usage": 0,
             }
             return
 
@@ -253,6 +259,7 @@ class Generator:
                 "status": "unexpected_error",
                 "status_code": 500,
                 "content": "An unexpected generation error occurred.",
+                "usage": 0,
             }
             return
 
@@ -264,6 +271,7 @@ class Generator:
                     "status": "cancelled",
                     "status_code": 499,
                     "content": None,
+                    "usage": 0,
                 }
                 return
 
@@ -282,7 +290,15 @@ class Generator:
                 async for chunk in response_stream:
                     # Can be cancelded before even the genration of a single chunk, or in the mid of genration - breaking to connect all the chunks that are generated
                     if stop_event.is_set():
-                        break
+                        yield {
+                            "type": "end",
+                            "status": "cancelled",
+                            "status_code": 499,
+                            "content": None,
+                            "usage": self._count_output_tokens(content_chunks),
+                        }
+                        return
+                        # break
 
                     if not chunk.choices:
                         continue
@@ -357,6 +373,7 @@ class Generator:
                     "status": "rate_limited",
                     "status_code": status_code,
                     "content": "Rate limit exceeded. Please try again in a moment.",
+                    "usage": self._count_output_tokens(content_chunks),
                 }
 
                 if status_code == 429:
@@ -378,6 +395,7 @@ class Generator:
                     "status": "upstream_error",
                     "status_code": getattr(e, "status_code", None) or 502,
                     "content": "Upstream AI service error occurred.",
+                    "usage": self._count_output_tokens(content_chunks),
                 }
                 return
 
@@ -388,6 +406,7 @@ class Generator:
                     "status": "unexpected_error",
                     "status_code": 500,
                     "content": "An unexpected streaming error occurred.",
+                    "usage": self._count_output_tokens(content_chunks),
                 }
                 return
 
@@ -424,6 +443,7 @@ class Generator:
                         "status": "cancelled",
                         "status_code": 499,
                         "content": None,
+                        "usage": self._count_output_tokens(content_chunks),
                     }
                     return
 
@@ -433,6 +453,7 @@ class Generator:
                     "status": "success",
                     "status_code": 200,
                     "content": "--[END-RESPONSE-COMPLETE]--",
+                    "usage": self._count_output_tokens(content_chunks),
                 }
                 return
 
@@ -457,6 +478,7 @@ class Generator:
                             "status": "cancelled",
                             "status_code": 499,
                             "content": None,
+                            "usage": self._count_output_tokens(content_chunks),
                         }
                         return
 
@@ -493,4 +515,5 @@ class Generator:
             "status": "max_iterations",
             "status_code": 502,
             "content": f"Agent reached the maximum iteration limit ({max_iter}) without reaching a conclusion.",
+            "usage": self._count_output_tokens(content_chunks),
         }
