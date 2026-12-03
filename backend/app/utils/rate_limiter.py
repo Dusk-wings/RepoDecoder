@@ -37,6 +37,39 @@ else
 end
 """
 
+SETTLE_BUCKET_LUA = """
+local bucket = redis.call('hmget', KEYS[1], 'tokens', 'last_updated')
+local capacity = tonumber(ARGV[1])
+local refill_rate = tonumber(ARGV[2])
+local actual = tonumber(ARGV[3])
+local reserved = tonumber(ARGV[4])
+local now = tonumber(ARGV[5])
+local allow_negative = (ARGV[6] == '1')
+
+local tokens = capacity
+local last_updated = now
+
+if bucket[1] and bucket[2] then
+    tokens = tonumber(bucket[1])
+    last_updated = tonumber(bucket[2])
+    local delta = math.max(0, now - last_updated)
+    tokens = math.min(capacity, tokens + delta * refill_rate)
+end
+
+local adjustment = actual - reserved
+tokens = tokens - adjustment
+
+tokens = math.min(capacity, tokens)
+if not allow_negative then
+    tokens = math.max(0, tokens)
+end
+
+redis.call('hmset', KEYS[1], 'tokens', tokens, 'last_updated', now)
+redis.call('expire', KEYS[1], 86400)
+
+return tostring(tokens)
+"""
+
 
 class TokenBucketRateLimiting:
     def __init__(self, redis_client: Redis, tokenizer: dict[str, tiktoken.Encoding]):
@@ -49,18 +82,27 @@ class TokenBucketRateLimiting:
         self.SIGN_REFILL_RATE = 1.157
         self.enc = tokenizer.get("cl100k_base", None)
 
+    def _bucket_key(self, user_id: UUID, is_anonymous: bool) -> str:
+        identifier = f"anon:{is_anonymous}:{str(user_id)}"
+        return f"rate_limit:{identifier}"
+
+    def _bucket_params(self, is_anonymous: bool) -> tuple[float, float]:
+        capacity = self.ANON_MAX_CAP if is_anonymous else self.SIGN_MAX_CAP
+        refill_rate = self.ANON_REFILL_RATE if is_anonymous else self.SIGN_REFILL_RATE
+        return capacity, refill_rate
+
     async def validate_request(
-        self, user_id: UUID, is_annoymous: bool, cost: float
-    ) -> Any:
+        self,
+        user_id: UUID,
+        is_anonymous: bool,
+        cost: float,
+        output_tokens: float = 100.0,
+    ) -> float:
 
-        capacity = self.ANON_MAX_CAP if is_annoymous else self.SIGN_MAX_CAP
-        refill_rate = self.ANON_REFILL_RATE if is_annoymous else self.SIGN_REFILL_RATE
-
+        capacity, refill_rate = self._bucket_params(is_anonymous)
+        bucket_key = self._bucket_key(user_id, is_anonymous)
         # ip = request.headers.get("x-verified-client-ip", None)
-        identifier = f"anon:{is_annoymous}:{str(user_id)}"
-
-        bucket_key = f"rate_limit:{identifier}"
-
+        pseudo_cost = cost + output_tokens
         now = time.time()
 
         # async with redis_client.pipeline(transaction=True) as pipe:
@@ -109,21 +151,44 @@ class TokenBucketRateLimiting:
             bucket_key,
             capacity,
             refill_rate,
-            cost,
+            pseudo_cost,
             now,
         )
 
-        if result == 0:
+        if int(result) == 0:
             detail_msg = (
                 "ANONYMOUS RATE LIMIT EXCEEDED. PLEASE SIGN IN FOR HIGHER LIMITS."
-                if is_annoymous
+                if is_anonymous
                 else "RATE LIMIT EXCEEDED. PLEASE TRY AGAIN LATER."
             )
+            raise HTTPError(status=429, message=detail_msg)
 
-            raise HTTPError(
-                status=429,
-                message=detail_msg,
-            )
+        return pseudo_cost
+
+    async def settle_request(
+        self,
+        user_id: UUID,
+        is_anonymous: bool,
+        actual_total_tokens: float,
+        reserved_tokens: float,
+        allow_negative: bool = False,
+    ) -> float:
+        capacity, refill_rate = self._bucket_params(is_anonymous)
+        bucket_key = self._bucket_key(user_id, is_anonymous)
+        now = time.time()
+
+        remaining = await redis_client.eval(
+            SETTLE_BUCKET_LUA,
+            1,
+            bucket_key,
+            capacity,
+            refill_rate,
+            max(0.0, actual_total_tokens),
+            max(0.0, reserved_tokens),
+            now,
+            "1" if allow_negative else "0",
+        )
+        return float(remaining)
 
     async def count_token(
         self, user_prompt: str, history: list[str], retrived_content: str
