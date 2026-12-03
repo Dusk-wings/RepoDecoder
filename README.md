@@ -276,7 +276,7 @@ Both anonymous and registered users can view these pages after signing in.
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-cd <backend-folder>
+cd backend
 uv sync                           # creates .venv and installs dependencies
 cp .env.example .env              # then fill in the values
 uv run fastapi dev
@@ -285,7 +285,7 @@ uv run fastapi dev
 ### Front-end Setup
 
 ```bash
-cd <frontend-folder>
+cd frontend
 npm install
 cp .env.example .env              # then fill in the values
 npm run dev
