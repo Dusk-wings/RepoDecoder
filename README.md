@@ -340,4 +340,4 @@ Set the environment variables above in each hosting provider's dashboard. Do not
 ## License
 
 <!-- Choose a license, for example MIT, and add a LICENSE file. -->
-This project is licensed under the `<license name>` License. See [LICENSE](LICENSE) for details.
+This project is licensed under the `MIT` License. See [LICENSE](LICENSE) for details.
