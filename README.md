@@ -273,13 +273,13 @@ Both anonymous and registered users can view these pages after signing in.
 
 ### Back-end Setup
 
+Requires [uv](https://docs.astral.sh/uv/).
+
 ```bash
 cd <backend-folder>
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+uv sync                           # creates .venv and installs dependencies
 cp .env.example .env              # then fill in the values
-uvicorn <app_module>:app --reload --port 8000
+uv run fastapi dev
 ```
 
 ### Front-end Setup
@@ -287,7 +287,7 @@ uvicorn <app_module>:app --reload --port 8000
 ```bash
 cd <frontend-folder>
 npm install
-cp .env.example .env.local        # then fill in the values
+cp .env.example .env              # then fill in the values
 npm run dev
 ```
 
