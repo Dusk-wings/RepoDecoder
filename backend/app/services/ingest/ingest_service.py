@@ -646,7 +646,15 @@ class Ingest(GithubClient):
                                     ),
                                 }
                             )
-
+                else:
+                    logger.warning(
+                        "[INJEST-CHUNKING] FAILED TO PREFORM INJEST FRO FILE, %s",
+                        file_path,
+                    )
+                    await self._update_file_status(
+                        file_path=str(file_path), status=FileProcess.failed
+                    )
+                    return None
             elif category == "text":
                 # Matches any variation like requirements.txt, dev-requirements.txt, requirements-dev.txt
                 REQUIREMENTS_PATTERN = re.compile(
@@ -887,7 +895,7 @@ class Ingest(GithubClient):
                 await self.update_repo_status(
                     status=RepoStatus.completed if completed else RepoStatus.failed
                 )
-                
+
                 self._remove_github_repo()
             except Exception as e:
                 logger.info("[INGEST-REPO] CLEARANCE FAILED")
