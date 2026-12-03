@@ -840,8 +840,8 @@ class ChatService:
             )
 
             try:
-                await self.rate_limiter.validate_request(
-                    user_id=user_id, is_annoymous=is_anonymous, cost=token_cost
+                pseudo_cost = await self.rate_limiter.validate_request(
+                    user_id=user_id, is_anonymous=is_anonymous, cost=token_cost
                 )
             except HTTPError:
                 logger.warning("[CHAT-SERVICE-RATE-LIMIT] USER HIT THE RATE-LIMIT")
@@ -866,6 +866,23 @@ class ChatService:
                             complete_response=complete_response,
                             tools=tools,
                         ):
+                            if event.get("type") == "end":
+                                output_tokens = event.get("usage")
+                                if (
+                                    not isinstance(output_tokens, (int, float))
+                                    or isinstance(output_tokens, bool)
+                                    or output_tokens < 0
+                                ):
+                                    raise ServerError(
+                                        message="INVALID GENERATION USAGE"
+                                    )
+
+                                await self.rate_limiter.settle_request(
+                                    user_id=user_id,
+                                    is_anonymous=is_anonymous,
+                                    actual_total_tokens=token_cost + output_tokens,
+                                    reserved_tokens=pseudo_cost,
+                                )
                             yield event
                             if (
                                 event.get("type") == "end"
@@ -873,6 +890,7 @@ class ChatService:
                             ):
                                 was_cancelled = True
                                 break
+
                         if was_cancelled:
                             break
 
@@ -994,6 +1012,26 @@ class ChatService:
 
             except asyncio.CancelledError:
                 raise
+        except HTTPError as err:
+            error_info = {
+                "type": "rate_limit_error",
+                "status_code": err.status,
+                "message": err.message,
+            }
+            try:
+                await self.update_chat(
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    response="".join(complete_response),
+                    tool=tools or None,
+                    error_info=error_info,
+                )
+            except Exception:
+                logger.exception(
+                    "[CHAT] FAILED TO SAVE GENERATION ERROR FOR CONVERSATION %s",
+                    conversation_id,
+                )
+            raise
 
         except Exception as exc:
             if error_info is None:
