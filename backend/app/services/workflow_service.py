@@ -116,16 +116,35 @@ class WorkflowService:
         if host.startswith("www."):
             host = host[4:]
         if parsed.scheme not in {"http", "https"} or host != "github.com":
+            logger.warning(
+                "[VALIDATE-REPO-URL] INVALID PATH: %s, SCHEMA: %s",
+                github_url,
+                parsed.scheme,
+            )
             return False
 
         parts = [p for p in parsed.path.split("/") if p]
         if len(parts) < 2:
+            logger.warning(
+                "[VALIDATE-REPO-URL] PARTS ARE LESS THAN 2: %s, SCHEMA: %s",
+                str(len(parts)),
+                str(parts),
+            )
             return False
 
         owner, repo = parts[0], parts[1].removesuffix(".git")
         if not owner or not repo or owner in {".", ".."} or repo in {".", ".."}:
+            logger.warning(
+                "[VALIDATE-REPO-URL] INVALID OWNER OR REPO: %s, REPO: %s",
+                owner,
+                repo,
+            )
             return False
         if owner.lower() in RESERVED_FIRST_SEGMENTS:
+            logger.warning(
+                "[VALIDATE-REPO-URL] OWNER IS IN RESERVED SEGMENTS: %s",
+                owner,
+            )
             return False
 
         api_url = f"https://api.github.com/repos/{owner}/{repo}"
@@ -175,6 +194,11 @@ class WorkflowService:
                 return None
 
             if is_anonymous and repo_data.status != RepoStatus.completed:
+                logger.warning(
+                    "[ASSOCIATE-REPO-USER] THE REPO IS YET NOT COMPLETE, STATUS: %s, REPO_NAME: %s",
+                    repo_data.status,
+                    repo_data.repo_id,
+                )
                 raise HTTPError(
                     status=422,
                     message="ANONYMOUS USERS CAN ONLY ADD COMPLETED PUBLIC REPOSITORIES",
