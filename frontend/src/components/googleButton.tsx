@@ -8,29 +8,44 @@ import { googleOAuth } from "@/actions/auth.actions";
 
 interface Props {
   disableActions: () => void;
+  enableActions: () => void;
   disabled: boolean;
 }
 
-export default function GoogleButton({ disableActions, disabled }: Props) {
+export default function GoogleButton({
+  disableActions,
+  enableActions,
+  disabled,
+}: Props) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
+
+  React.useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setLoading(false);
+      enableActions();
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [enableActions]);
 
   async function GoogleAuth() {
     disableActions();
     setError("");
     setLoading(true);
 
-    const { url } = await googleOAuth();
-
-    if (!url) {
-      console.error("GOOGLE OAUTH FAILED");
-      setError("Unable to continue with Google. Please try again.");
-    } else {
+    try {
+      const { url } = await googleOAuth();
+      if (!url) throw new Error("OAuth provider did not return a URL");
       window.location.href = url;
+    } catch (error) {
+      console.error("GOOGLE OAUTH FAILED", error);
+      setError("Unable to continue with Google. Please try again.");
+      setLoading(false);
+      enableActions();
     }
-
-
-    // setLoading(false);
   }
 
   return (

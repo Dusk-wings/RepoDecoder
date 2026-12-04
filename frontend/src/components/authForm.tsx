@@ -81,6 +81,10 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   const [showPassword, setShowPassword] = React.useState(false);
   const [isAnonymous, setIsAnonymous] = React.useState<boolean | null>(null);
   const [navigatingToGoogle, setNavigatingToGoogle] = React.useState(false);
+  const enableActions = React.useCallback(
+    () => setNavigatingToGoogle(false),
+    [],
+  );
   const [pendingData, setPendingData] =
     React.useState<RegistrationValidation | null>(null);
   const [showEmailAlert, setShowEmailAlert] = React.useState(false);
@@ -454,6 +458,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
               disableActions={() => {
                 setNavigatingToGoogle(true);
               }}
+              enableActions={enableActions}
               disabled={isPending}
             />
             {checkUserState ? (
