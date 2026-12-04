@@ -313,6 +313,10 @@ The front-end runs at `http://localhost:3000` and the back-end at `http://localh
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Front-end | Turnstile site key |
 | `NEXT_PUBLIC_API_URL` | Front-end | Back-end base URL |
 
+
+> **Note:** The environment variables listed above cover the main configuration options. However, the actual set of variables may change over time. Please refer to the `.env.example` files in both the frontend and backend directories for the most up-to-date list of environment variables and configure their values accordingly.
+
+
 ---
 
 ## Deployment
