@@ -64,13 +64,12 @@ async def start_workflow(
         response = await workflow.start_ingest_service(
             github_url=repo_url, user_id=user.user_id
         )
+    elif not user.is_anonymous and response.get("success") == True:
+        response = await workflow.start_ingest_service(
+            github_url=repo_url, user_id=user.user_id
+        )
 
     if response.get("success") == True:
-        if not user.is_anonymous:
-            await workflow.start_ingest_service(
-                github_url=repo_url, user_id=user.user_id
-            )
-            
         return {
             "status": response.get("status"),
             "message": response.get("message"),

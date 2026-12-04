@@ -192,33 +192,43 @@ export default function ChatPage({
     return () => controller.abort();
   }, [dispatch, routeChatId]);
 
-  const loadUserRepositories = useCallback(async (signal?: AbortSignal) => {
-    const assignedRepositories = await dispatch(
-      fetchRepositories(undefined, { signal }),
-    ).unwrap();
-    const assignedUrls = new Set(
-      assignedRepositories.map((repository) =>
-        repository.url.replace(/\/+$/, ""),
-      ),
-    );
-    const matchedPendingUrls = pendingRepositoryUrls.filter((url) =>
-      assignedUrls.has(url.replace(/\/+$/, "")),
-    );
-    if (matchedPendingUrls.length > 0) {
-      if (selectedRepositoryId.startsWith("pending:")) {
-        const selectedUrl = selectedRepositoryId.slice("pending:".length);
-        const assigned = assignedRepositories.find(
-          (repository) =>
-            repository.url.replace(/\/+$/, "") ===
-            selectedUrl.replace(/\/+$/, ""),
-        );
-        if (assigned) dispatch(setSelectedRepositoryId(assigned.id));
+  const loadUserRepositories = useCallback(
+    async (signal?: AbortSignal, selectedPendingUrl?: string) => {
+      const assignedRepositories = await dispatch(
+        fetchRepositories(undefined, { signal }),
+      ).unwrap();
+      const assignedUrls = new Set(
+        assignedRepositories.map((repository) =>
+          repository.url.replace(/\/+$/, ""),
+        ),
+      );
+      const urlsToMatch = selectedPendingUrl
+        ? [...new Set([...pendingRepositoryUrls, selectedPendingUrl])]
+        : pendingRepositoryUrls;
+      const matchedPendingUrls = urlsToMatch.filter((url) =>
+        assignedUrls.has(url.replace(/\/+$/, "")),
+      );
+      if (matchedPendingUrls.length > 0) {
+        const selectedUrl =
+          selectedPendingUrl ??
+          (selectedRepositoryId.startsWith("pending:")
+            ? selectedRepositoryId.slice("pending:".length)
+            : null);
+        if (selectedUrl) {
+          const assigned = assignedRepositories.find(
+            (repository) =>
+              repository.url.replace(/\/+$/, "") ===
+              selectedUrl.replace(/\/+$/, ""),
+          );
+          if (assigned) dispatch(setSelectedRepositoryId(assigned.id));
+        }
+        dispatch(removePendingRepositoryUrls(matchedPendingUrls));
       }
-      dispatch(removePendingRepositoryUrls(matchedPendingUrls));
-    }
 
-    return assignedRepositories;
-  }, [dispatch, pendingRepositoryUrls, selectedRepositoryId]);
+      return assignedRepositories;
+    },
+    [dispatch, pendingRepositoryUrls, selectedRepositoryId],
+  );
 
   const loadConversationHistoryPage = useCallback(
     async (
@@ -271,9 +281,25 @@ export default function ChatPage({
 
         if (!isAnonymous) {
           dispatch(addPendingRepositoryUrl(url));
+          dispatch(setSelectedRepositoryId(`pending:${url}`));
         }
 
-        await loadUserRepositories();
+        const assignedRepositories = await loadUserRepositories(
+          undefined,
+          isAnonymous ? undefined : url,
+        );
+        if (activeId) {
+          const addedRepository = assignedRepositories.find(
+            (repository) =>
+              repository.url.replace(/\/+$/, "") === url,
+          );
+          const activeRepositoryId = conversations.find(
+            (conversation) => conversation.id === activeId,
+          )?.repositoryId;
+          if (!addedRepository || activeRepositoryId !== addedRepository.id) {
+            updateChatUrl(null);
+          }
+        }
         setRepositoryUrl("");
         dispatch(setRepositoryPickerOpen(false));
       } catch (error) {
@@ -287,7 +313,14 @@ export default function ChatPage({
         setAddingRepositoryUrl(null);
       }
     },
-    [dispatch, isAnonymous, loadUserRepositories, repositories.length],
+    [
+      activeId,
+      conversations,
+      dispatch,
+      isAnonymous,
+      loadUserRepositories,
+      repositories.length,
+    ],
   );
 
   useEffect(() => {

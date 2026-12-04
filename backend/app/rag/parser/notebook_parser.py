@@ -116,7 +116,11 @@ class NoteBookParser(MarkDownParser, CodeParser):
             for md in markdown:
                 if md.get("source", "") != "":
                     parsed_markdown = await MarkDownParser.parser(
-                        self, doc=md.get("source", ""), file_path=self.file_path, file_id=file_id, repo_id=repo_id
+                        self,
+                        doc=md.get("source", ""),
+                        file_path=None,
+                        file_id=file_id,
+                        repo_id=repo_id,
                     )
                     if parsed_markdown:
                         for p_md in parsed_markdown:
