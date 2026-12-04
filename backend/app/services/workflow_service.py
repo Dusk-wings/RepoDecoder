@@ -156,11 +156,19 @@ class WorkflowService:
         api_url = f"https://api.github.com/repos/{owner}/{repo}"
         # logger.info("[WORKFLOW-SERVICE] VALIDATING REPO URL %s", api_url)
 
+        token = env_config.GITHUB_TOKEN
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.get(
                     api_url,
-                    headers={"Accept": "application/vnd.github+json"},
+                    headers=headers,
                 )
                 return response.status_code == 200
 
