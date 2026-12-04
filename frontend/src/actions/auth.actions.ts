@@ -16,7 +16,8 @@ async function rateLimiterHelper(email?: string) {
   let ip = null;
   try {
     ip = await getClientIpHeader();
-  } catch {
+  } catch (error) {
+    console.error("RATE LIMIT IP LOOKUP FAILED:", error);
     return {
       success: false,
       error: "server-error",
@@ -46,6 +47,8 @@ async function rateLimiterHelper(email?: string) {
       retry_after: ip_cooldown.retryAfter,
     };
   }
+
+  return null;
 }
 
 export async function singIn(formData: FormData) {
@@ -61,7 +64,8 @@ export async function singIn(formData: FormData) {
 
   const safe_data = data.data;
 
-  await rateLimiterHelper(safe_data.email);
+  const rateLimitResult = await rateLimiterHelper(safe_data.email);
+  if (rateLimitResult) return rateLimitResult;
 
   const supaBase = await createClient();
 
@@ -71,7 +75,7 @@ export async function singIn(formData: FormData) {
   });
 
   if (error) {
-    console.error("SIGN IN FAILED:", error);
+    console.error("SIGN IN FAILED,", error);
 
     switch (error.code) {
       case "email_not_confirmed":
@@ -115,7 +119,8 @@ export async function singUp(formData: FormData, token: string) {
       };
     }
 
-    await rateLimiterHelper();
+    const rateLimitResult = await rateLimiterHelper();
+    if (rateLimitResult) return rateLimitResult;
 
     const supaBase = await createClient();
     const safe_data = data.data;
@@ -168,7 +173,7 @@ export async function singUp(formData: FormData, token: string) {
     }
 
     if (error) {
-      console.error("SIGN UP FAILED:", error);
+      console.error("SIGN UP FAILED");
 
       switch (error.code) {
         case "user_already_exists":
@@ -251,14 +256,15 @@ export async function signInAnonymously(token: string | null) {
   }
 
   // check for rate-limiting
-  await rateLimiterHelper();
+  const rateLimitResult = await rateLimiterHelper();
+  if (rateLimitResult) return rateLimitResult;
 
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signInAnonymously();
 
   if (error) {
-    console.error("ANONYMOUS SIGN IN FAILED:", error);
+    console.error("ANONYMOUS SIGN IN FAILED", error);
 
     return {
       success: false,
@@ -289,7 +295,8 @@ export async function resendConfirmationEmail(rawEmail: string) {
     };
   }
 
-  await rateLimiterHelper(email);
+  const rateLimitResult = await rateLimiterHelper(email);
+  if (rateLimitResult) return rateLimitResult;
 
   const supabase = await createClient();
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
@@ -303,7 +310,7 @@ export async function resendConfirmationEmail(rawEmail: string) {
   });
 
   if (error) {
-    console.error("RESEND CONFIRMATION EMAIL FAILED:", error);
+    console.error("RESEND CONFIRMATION EMAIL FAILED", error);
 
     if (error.code === "over_email_send_rate_limit") {
       return {
@@ -329,13 +336,13 @@ export async function resendConfirmationEmail(rawEmail: string) {
 
 export async function googleOAuth() {
   const supaBase = await createClient();
-  console.log("TRYING");
+  // console.log("TRYING");
 
   const {
     data: { user },
   } = await supaBase.auth.getUser();
 
-  console.log("TRYED");
+  // console.log("TRYED");
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const redirectTo = `${siteUrl}/api/authentication/callback?next=/chat`;
 
@@ -346,20 +353,20 @@ export async function googleOAuth() {
     });
 
     if (error) {
-      console.error("GOOGLE LINK FAILED:", error);
+      console.error("GOOGLE LINK FAILED", error);
       return { url: null };
     }
 
     return { url: data.url };
   } else {
-    console.log("REDIRECTING");
+    // console.log("REDIRECTING");
     const { data, error } = await supaBase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo },
     });
 
     if (error) {
-      console.error("GOOGLE SIGN-IN FAILED:", error);
+      console.error("GOOGLE SIGN-IN FAILED ", error);
       return { url: null };
     }
 
@@ -373,7 +380,7 @@ export async function signOut() {
   const { error } = await supabase.auth.signOut();
 
   if (error) {
-    console.error("SIGN OUT FAILED:", error.message);
+    console.error("SIGN OUT FAILED: ", error);
     return false;
   }
 
