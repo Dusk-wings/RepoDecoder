@@ -253,7 +253,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   const resendEmail = async () => {
     try {
       const result = await resendConfirmationEmail(email);
-      if (!result.success) {
+      if ("error" in result) {
         if (result.error == "rate-limited") {
           const retryAfter =
             "retry_after" in result && typeof result.retry_after === "number"
