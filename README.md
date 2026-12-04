@@ -91,12 +91,12 @@ Vector version: [chunking-flow.svg](assets/chunking-flow.svg)
 
 #### Ingestion Flow
 <p align="center">
-  <a href="docs/images/system-overview.png"><img src="assets/system-overview.png" width="700" alt="System overview: frontend, backend, GitHub Actions, Supabase"></a>
+  <a href="assets/system-overview.png"><img src="assets/system-overview.png" width="700" alt="System overview: frontend, backend, GitHub Actions, Supabase"></a>
 </p>
 
 #### Retrieval Flow
 <p align="center">
-  <a href="docs/images/retrieval-flow.png"><img src="assets/retrieval-flow.png" width="700" alt="Retrieval flow"></a>
+  <a href="assets/retrieval-flow.png"><img src="assets/retrieval-flow.png" width="700" alt="Retrieval flow"></a>
 </p>
 
 ---
