@@ -4,8 +4,7 @@ import { connection } from "next/server";
 export async function checkEmailCooldown(email: string) {
   await connection();
 
-  const auth_key = "repoDecoder:email-verefication-resend:" + email;
-  const cooldown = await emailVereficationResend.limit(auth_key);
+  const cooldown = await emailVereficationResend.limit(email.trim().toLowerCase());
 
   return {
     allowed: cooldown.success,
@@ -19,9 +18,7 @@ export async function checkEmailCooldown(email: string) {
 export async function checkAuthCoolDown(ip: string) {
   await connection();
 
-  const auth_key = "repoDecoder:authentication-ip" + ip;
-
-  const cooldown = await authentication.limit(auth_key);
+  const cooldown = await authentication.limit(ip);
 
   return {
     allowed: cooldown.success,
