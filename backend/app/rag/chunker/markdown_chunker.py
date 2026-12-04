@@ -8,7 +8,7 @@ class MarkdownChunker:
     def __init__(
         self,
         file_path: Path,
-        ext_lang_name: Callable,
+        ext_lang_name: Callable[..., str],
         *,
         target_tokens: int = 300,
         max_tokens: int = 450,
@@ -33,7 +33,9 @@ class MarkdownChunker:
         meta_info = chunk.get("meta_info", None)
 
         parts.append(f"File: {self.file_path}")
-        parts.append(f"Language: {self.extension_to_lang_name(self.file_path)}")
+        parts.append(
+            f"Language: {self.extension_to_lang_name(file_path=self.file_path)}"
+        )
 
         if meta_info is not None:
             parts.append(f"Meta Information: {meta_info}")

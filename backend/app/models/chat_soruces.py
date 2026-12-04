@@ -19,8 +19,12 @@ class ChatSources(Base):
 
     embed_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("embedding.embed_id", name="fk_chat_source_embed_id_embedding"),
-        nullable=False,
+        ForeignKey(
+            "embedding.embed_id",
+            name="fk_chat_source_embed_id_embedding",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
     )
 
     file_id: Mapped[uuid.UUID] = mapped_column(

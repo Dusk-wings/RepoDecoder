@@ -41,15 +41,18 @@ class Parser:
         if self.language == "jsx":
             self.language = "javascript"
 
-    def extension_to_language_name(self, get_full_name: bool = False) -> str:
-        if not self.file_path:
+    def extension_to_language_name(
+        self, get_full_name: bool = False, *, file_path: Path | None = None
+    ) -> str:
+        file_path = file_path or self.file_path
+        if not file_path:
             raise ValueError("FILE PATH SHOULD BE DEFINED")
 
         try:
-            if not self.file_path.name:
+            if not file_path.name:
                 return "unknown"
 
-            lexer = get_lexer_for_filename(str(self.file_path))
+            lexer = get_lexer_for_filename(str(file_path))
 
             lang_alias = lexer.aliases[0] if lexer.aliases else "text"
             # lang_full = lexer.name
