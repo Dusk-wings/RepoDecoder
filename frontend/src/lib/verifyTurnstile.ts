@@ -28,6 +28,7 @@ export async function verifyTurnstile(token: string, type: verificationFor) {
   if (!response.ok) return false;
 
   const result = await response.json();
+  console.log(result)
 
   return (
     result.success === true &&
