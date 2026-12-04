@@ -23,12 +23,12 @@ export async function verifyTurnstile(token: string, type: verificationFor) {
     },
   );
 
-  console.log(response);
+  // console.log(response);
 
   if (!response.ok) return false;
 
   const result = await response.json();
-  console.log(result)
+  // console.log(result)
 
   return (
     result.success === true &&
