@@ -238,6 +238,7 @@ export async function singUp(formData: FormData, token: string) {
 
 export async function signInAnonymously(token: string | null) {
   if (!token) {
+    console.error("THE TOKEN IS NOT PRESET FOR THE VEREFICATION.")
     return {
       success: false,
       error: "captcha-failed",
@@ -248,6 +249,7 @@ export async function signInAnonymously(token: string | null) {
   const isHuman = await verifyTurnstile(token, "anon_signin");
 
   if (!isHuman) {
+    console.log("TURNSTILE VALIDATION FAILED, NOT A HUMAN")
     return {
       success: false,
       error: "captcha-failed",
