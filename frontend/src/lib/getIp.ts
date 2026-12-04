@@ -1,23 +1,27 @@
 import { headers } from "next/headers";
 import { NextRequest } from "next/server";
 
-export function getClientIp(request: NextRequest) {
-  const ip = request.headers.get("x-real-ip");
+const CLIENT_IP_HEADER = process.env.CLIENT_IP_HEADER;
 
-  if (!ip) {
-    throw new Error("Unable to identify client IP");
+function getIpFromHeaders(requestHeaders: Headers) {
+  if (!CLIENT_IP_HEADER) {
+    throw new Error("CLIENT_IP_HEADER is not configured");
   }
 
-  return ip;
+  const ip = requestHeaders.get(CLIENT_IP_HEADER)?.trim();
+
+  if (ip) return ip;
+  if (process.env.NODE_ENV !== "production") return "127.0.0.1";
+
+  throw new Error("Unable to identify client IP");
+}
+
+export function getClientIp(request: NextRequest) {
+  return getIpFromHeaders(request.headers);
 }
 
 export async function getClientIpHeader(): Promise<string> {
   const headersList = await headers();
 
-  const ip = headersList.get("x-real-ip");
-  if (!ip) {
-    throw new Error("Unable to identify client IP");
-  }
-
-  return ip;
+  return getIpFromHeaders(headersList);
 }
