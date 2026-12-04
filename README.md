@@ -9,7 +9,7 @@
   Chat with any GitHub repository using RAG.
 </p>
 <p align="center">
- <a href="#-looking-for-hosting"><strong>🌐 Live Demo</strong></a>
+ <a href="https://repodecoder.vercel.app/"><strong>🌐 Live Demo</strong></a>
 </p>
 <br/>
 
