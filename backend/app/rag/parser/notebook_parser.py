@@ -128,7 +128,7 @@ class NoteBookParser(MarkDownParser, CodeParser):
                                 "cell_id": md.get("id", None),
                                 "cell_index": md.get("cell_index", None),
                             }
-                        markdown_chunks.append(parsed_markdown)
+                        markdown_chunks.extend(parsed_markdown)
                 else:
                     continue
 
@@ -145,7 +145,7 @@ class NoteBookParser(MarkDownParser, CodeParser):
                                 "cell_index": cd.get("cell_index", None),
                                 "execution_count": cd.get("execution_count", None),
                             }
-                    code_chunks.append(parsed_code)
+                        code_chunks.extend(parsed_code)
                 else:
                     continue
 

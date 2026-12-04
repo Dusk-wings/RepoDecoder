@@ -33,6 +33,7 @@ class NotebookParserTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertTrue(parsed["markdown"])
+        self.assertTrue(all(isinstance(chunk, dict) for chunk in parsed["markdown"]))
 
 
 if __name__ == "__main__":
