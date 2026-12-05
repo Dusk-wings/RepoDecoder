@@ -105,12 +105,23 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   React.useEffect(() => {
     const supabase = createSupabaseClient();
     let mounted = true;
+    let redirectingToChat = false;
     let subscription: Subscription | null = null;
+    const redirectToChat = () => {
+      if (redirectingToChat) return;
+      redirectingToChat = true;
+      window.location.replace("/chat");
+    };
+
     try {
       const { data } = supabase.auth.onAuthStateChange((_event, session) => {
         if (!mounted) return;
         setIsAnonymous(Boolean(session?.user.is_anonymous));
         setCheckUserState(false);
+
+        if (session?.user && !session.user.is_anonymous) {
+          redirectToChat();
+        }
       });
       subscription = data.subscription;
     } catch (e) {
@@ -125,7 +136,12 @@ export default function AuthenticationForm({ authenticationType }: Props) {
         } = await supabase.auth.getUser();
 
         if (error) throw error;
-        if (mounted) setIsAnonymous(Boolean(user?.is_anonymous));
+        if (mounted) {
+          setIsAnonymous(Boolean(user?.is_anonymous));
+          if (user && !user.is_anonymous) {
+            redirectToChat();
+          }
+        }
       } catch (error: unknown) {
         console.error(
           "Unable to determine the authentication user's account type:",
