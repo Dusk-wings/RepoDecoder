@@ -22,6 +22,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 public_repo = [
     {
+        "repo_full_name": "Dusk-wings/RepoDecoder",
+        "repo_url": "https://github.com/Dusk-wings/RepoDecoder",
+        "description": "RepoDecoder allows you to input any GitHub repository URL to chunk, embed, and interact with the codebase. Built with a Retrieval-Augmented Generation (RAG) chat system, it also provides non-AI repo insights like dependency extraction and structural analysis.",
+    },
+    {
         "repo_full_name": "Dusk-wings/Work-Nest",
         "repo_url": "https://github.com/Dusk-wings/Work-Nest",
         "description": "Work Nest is a Trello-inspired project management web app that helps you manage boards, lists, and cards efficiently with real-time updates. Authentication is handled via email/password and Google OAuth, secured using JWT tokens.",
@@ -30,6 +35,16 @@ public_repo = [
         "repo_full_name": "Dusk-wings/testing-system",
         "repo_url": "https://github.com/Dusk-wings/testing-system",
         "description": "A project that is created for learning testing, in Express, React.js application using Jest, SuperTest and React Testing Library ",
+    },
+    {
+        "repo_full_name": "Dusk-wings/candy_full-stack_chat-app",
+        "repo_url": "https://github.com/Dusk-wings/candy_full-stack_chat-app",
+        "description": "A full-stack real-time chat application built with React, Express.js, MongoDB, WebSocket, and AWS S3 for file storage. This project supports 1-on-1 and group messaging, media sharing, and real-time audio/video calls, designed as a modern, scalable communication platform.",
+    },
+    {
+        "repo_full_name": "Dusk-wings/cartly_fullStack",
+        "repo_url": "https://github.com/Dusk-wings/cartly_fullStack",
+        "description": "A full-stack marketplace web application built to showcase a complete e-commerce experience, where customer can buy product, seller can list product [With admin Panel]",
     },
 ]
 
@@ -67,7 +82,7 @@ RESERVED_FIRST_SEGMENTS = {
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    force=True
+    force=True,
 )
 
 logger = logging.getLogger(__name__)
