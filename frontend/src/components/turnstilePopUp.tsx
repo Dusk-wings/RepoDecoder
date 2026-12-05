@@ -38,6 +38,7 @@ export default function TurnstilePopUp({
   return (
     <DialogContent
       className="sm:max-w-sm"
+      closeButtonDisabled={isProcessing}
       onEscapeKeyDown={(e) => {
         if (isProcessing) e.preventDefault();
       }}

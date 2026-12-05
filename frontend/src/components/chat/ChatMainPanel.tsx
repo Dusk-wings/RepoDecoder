@@ -344,7 +344,7 @@ export function ChatMainPanel({
         open={repositoryPickerOpen}
         onOpenChange={setRepositoryPickerOpen}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">
+        <DialogContent className="flex h-[min(85dvh,48rem)] max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden sm:max-w-4xl">
           <RepositoryPicker
             publicRepositories={publicRepositories}
             assignedRepositoryUrls={repositories.map(

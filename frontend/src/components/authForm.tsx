@@ -94,6 +94,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   );
 
   const [processing, setProcessing] = React.useState(false);
+  const processingRef = React.useRef(false);
   const [open, setOpen] = React.useState(false);
 
   const router = useRouter();
@@ -237,6 +238,9 @@ export default function AuthenticationForm({ authenticationType }: Props) {
   };
 
   const onCaptchaSuccess = async () => {
+    if (processingRef.current) return;
+
+    processingRef.current = true;
     try {
       setProcessing(true);
       if (showCAPTCHA == "anon_signin") {
@@ -265,6 +269,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
         }
       }
     } finally {
+      processingRef.current = false;
       setOpen(false);
       setProcessing(false);
     }
@@ -302,7 +307,7 @@ export default function AuthenticationForm({ authenticationType }: Props) {
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (processing) return;
+        if (processingRef.current || processing) return;
         setOpen(value);
       }}
     >

@@ -44,8 +44,8 @@ export function RepositoryPicker({
   const normalizedAddingUrl = addingRepositoryUrl?.replace(/\/+$/, "");
 
   return (
-    <div className="flex flex-col gap-5 p-1">
-      <div>
+    <div className="flex min-h-0 flex-1 flex-col gap-5 p-1">
+      <div className="shrink-0">
         <h2 className="text-lg font-semibold">Choose a repository</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Select a public repository to start chatting with its code.
@@ -56,7 +56,7 @@ export function RepositoryPicker({
 
       {!isAnonymous && (
         <form
-          className="flex flex-col gap-2"
+          className="flex shrink-0 flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             onAssign(repoUrl, "url");
@@ -89,71 +89,73 @@ export function RepositoryPicker({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="shrink-0 text-sm text-destructive">
           {error}
         </p>
       )}
 
-      <div className="space-y-2">
+      <div className="flex min-h-0 flex-1 flex-col space-y-2">
         <h3 className="text-sm font-medium">Available public repositories</h3>
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">
-            Loading public repositories…
-          </p>
-        ) : publicRepositories.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No public repositories are currently available.
-          </p>
-        ) : (
-          publicRepositories.map((repository) => {
-            const normalizedUrl = repository.url.replace(/\/+$/, "");
-            const alreadyAssigned = assignedUrls.has(
-              normalizedUrl,
-            );
-            const isAddingThisRepository =
-              addingRepositorySource === "public" &&
-              normalizedAddingUrl === normalizedUrl;
-            return (
-              <div
-                key={repository.url}
-                className="flex items-center justify-between gap-3 rounded-lg border p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {repository.name}
-                  </p>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                    {repository.description}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={alreadyAssigned ? "outline" : "default"}
-                  disabled={
-                    alreadyAssigned || anonymousLimitReached || isSaving
-                  }
-                  onClick={() => onAssign(repository.url, "public")}
-                >
-                  {alreadyAssigned ? (
-                    "Added"
-                  ) : isAddingThisRepository ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Spinner />
-                      Adding…
-                    </span>
-                  ) : (
-                    "Select"
-                  )}
-                </Button>
-              </div>
-            );
-          })
-        )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">
+              Loading public repositories…
+            </p>
+          ) : publicRepositories.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No public repositories are currently available.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {publicRepositories.map((repository) => {
+                const normalizedUrl = repository.url.replace(/\/+$/, "");
+                const alreadyAssigned = assignedUrls.has(normalizedUrl);
+                const isAddingThisRepository =
+                  addingRepositorySource === "public" &&
+                  normalizedAddingUrl === normalizedUrl;
+                return (
+                  <div
+                    key={repository.url}
+                    className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {repository.name}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                        {repository.description}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={alreadyAssigned ? "outline" : "default"}
+                      disabled={
+                        alreadyAssigned || anonymousLimitReached || isSaving
+                      }
+                      onClick={() => onAssign(repository.url, "public")}
+                    >
+                      {alreadyAssigned ? (
+                        "Added"
+                      ) : isAddingThisRepository ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Spinner />
+                          Adding…
+                        </span>
+                      ) : (
+                        "Select"
+                      )}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {anonymousLimitReached && (
-        <p className="text-xs text-muted-foreground">
+        <p className="shrink-0 text-xs text-muted-foreground">
           You’ve reached the guest repository limit. Log in to add more.
         </p>
       )}
