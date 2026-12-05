@@ -14,9 +14,9 @@
 <br/>
 
 
-RepoDecoder lets you paste any GitHub repository URL to chunk, embed, and chat with its codebase. It uses a Retrieval-Augmented Generation (RAG) chat system and will also provide non-AI repository insights such as dependency extraction and structural analysis.
+RepoDecoder lets you paste any public GitHub repository URL to chunk, embed, and chat with its codebase. It uses a Retrieval-Augmented Generation (RAG) chat system and will also provide non-AI repository insights such as dependency extraction and structural analysis.
 
-> **Status:** The RAG chat is ready. The non-AI features (dependency extraction, file relations, architecture view, and file-level vector search) are in progress: their data pipeline is partly done, but the back-end endpoints/services and the front-end are not built yet.
+> **Status:** The RAG chat is ready for the public repository. The support for the private repository, non-AI features (dependency extraction, file relations, architecture view, and file-level vector search) are in progress: their data pipeline is partly done, but the back-end endpoints/services and the front-end are not built yet.
 
 ---
 
