@@ -1,12 +1,15 @@
 import { LoginAuthGuard } from "@/components/loginAuthGurad";
 import AppLogo from "@/components/logo";
 import React from "react";
+import { connection } from "next/server";
 
 export default async function AuthPage({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await connection();
+
   return (
     <React.Suspense>
       <LoginAuthGuard>
