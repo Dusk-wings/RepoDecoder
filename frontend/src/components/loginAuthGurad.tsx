@@ -1,7 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 export async function LoginAuthGuard({ children }: { children: React.ReactNode }) {
+  await connection();
+
   let shouldRedirectToChat = false;
 
   try {
