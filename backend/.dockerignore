@@ -1,0 +1,72 @@
+# Version control & CI/CD
+.git/
+.github/
+.gitlab-ci.yml
+.pre-commit-config.yaml
+
+# Python, uv, virtual environments & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.uv/
+uv.lock.bak
+env/
+venv/
+.venv/
+ENV/
+.env/
+*.egg-info/
+.eggs/
+dist/
+build/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables & secrets (keep uv.lock and pyproject.toml)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local experiments, databases, logs & runtime artifacts
+experiments/
+*.ipynb
+.ipynb_checkpoints/
+alembic/*.db
+alembic/*.sqlite*
+*.db
+*.sqlite
+*.sqlite3
+logs/
+*.log
+tmp/
+.DS_Store
+Thumbs.db
+
+# IDE & editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tests (keep backend/tests/evaluation/reports)
+tests/
+backend/tests/*
+!backend/tests/evaluation/
+backend/tests/evaluation/*
+!backend/tests/evaluation/reports/
+!backend/tests/evaluation/reports/**
+
+# Docs & local tooling
+docs/
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+README.md
