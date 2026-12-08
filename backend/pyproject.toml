@@ -15,24 +15,29 @@ dependencies = [
     "redis>=8.1.0",
     "sqlalchemy>=2.0.52",
     "supabase>=2.31.0",
-    "tree-sitter>=0.26.0",
     "pandas>=3.0.5",
     "asyncpg>=0.31.0",
     "tuspy>=1.1.0",
     "tiktoken>=0.14.0",
-    "docling>=2.122.0",
     "psycopg[binary]>=3.3.5",
-    "pypandoc>=1.17",
     "pydantic>=2.13.4",
-    "pygments>=2.20.0",
-    "tree-sitter-language-pack>=1.14.3",
-    "python-pptx>=1.0.2",
-    "python-magic>=0.4.27",
-    "pyyaml>=6.0.3",
+    "uvicorn>=0.53.0",
     "python-calamine>=0.8.2",
+    "python-magic>=0.4.27",
 ]
 
 [dependency-groups]
+actions = [
+    "docling>=2.122.0",
+    "tree-sitter>=0.26.0",
+    "torch",
+    "torchvision",
+    "python-pptx>=1.0.2",
+    "pyyaml>=6.0.3",
+    "pypandoc>=1.17",
+    "tree-sitter-language-pack>=1.14.3",
+    "pygments>=2.20.0",
+]
 dev = [
     "python-docx>=1.2.0",
     "pyxlsb>=1.0.10",
@@ -47,3 +52,12 @@ dev = [
     "odfpy>=1.4.1",
     "pyvis>=0.3.2",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
