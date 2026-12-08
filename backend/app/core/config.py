@@ -23,12 +23,15 @@ class Settings(BaseSettings):
     REPO_ID: str | None = None
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
     EVALUATION_API_KEY: str | None = None
+    FASTEMBED_CACHE_DIR: Path = Path.home() / ".cache" / "fastembed"
 
     REDIS_URL: str | None = None
 
     @property
     def ISSUER_URL(self) -> str:
         return f"{self.SUPABASE_URL}/auth/v1"
+
+    
 
     @property
     def JWKS_ISSUER_URL(self) -> str:

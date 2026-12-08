@@ -2,6 +2,8 @@ import logging
 from typing import List, Dict, Any
 from fastembed import TextEmbedding
 import uuid
+from app.core.config import env_config
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +15,14 @@ class Embedder:
         threads: int = 1,
     ) -> None:
         try:
-            self.embedder = TextEmbedding(model_name=model_name, threads=threads)
+            cache_dir = env_config.FASTEMBED_CACHE_DIR
+            cache_dir.mkdir(parents=True, exist_ok=True)
+
+            self.embedder = TextEmbedding(
+                model_name=model_name,
+                threads=threads,
+                cache_dir=str(cache_dir),
+            )
             logger.info(
                 "[EMBEDDER] SUCCESSFULLY LOADED THE EMBEDDING MODEL: %s", model_name
             )
