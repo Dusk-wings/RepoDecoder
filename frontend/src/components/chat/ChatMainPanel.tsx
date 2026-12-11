@@ -42,7 +42,7 @@ const suggestions = [
     description:
       "Explore the frameworks, libraries, and languages used in this project.",
     prompt:
-      "What programming languages, frameworks, and libraries does this project use, and what role does each play (for example, web front-end, back-end, mobile, data processing, testing, or tooling)?",
+      "What programming languages,back-end framework and front-end framework, and libraries does this project use, and what role does each play?",
   },
 ];
 
