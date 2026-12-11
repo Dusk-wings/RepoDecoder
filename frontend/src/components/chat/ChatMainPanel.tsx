@@ -251,7 +251,7 @@ export function ChatMainPanel({
                     <button
                       key={title}
                       onClick={() => setDraft(prompt)}
-                      className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
+                      className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent flex items-center gap-3 sm:gap-4 jusitfy-center"
                     >
                       <Icon className="mb-5 size-4 text-primary" />
                       <span className="block text-sm font-medium">{title}</span>
