@@ -33,14 +33,14 @@ const suggestions = [
   {
     icon: FileCode2,
     title: "Find key functionality",
-    description: "What are the main things this codebase can do?",
+    description: "Discover the main features or capabilities of this codebase.",
     prompt: "What are the main features or capabilities of this codebase?",
   },
   {
     icon: ServerCog,
     title: "Understand the tech",
     description:
-      "What languages, frameworks, and tools does this repository use?",
+      "Explore the frameworks, libraries, and languages used in this project.",
     prompt:
       "What programming languages, frameworks, and libraries does this project use, and what role does each play (for example, web front-end, back-end, mobile, data processing, testing, or tooling)?",
   },
