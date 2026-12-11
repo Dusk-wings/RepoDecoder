@@ -232,7 +232,7 @@ class IngestDbOps:
                         repo_id=self.repo_id, file_id=file_id, details=details
                     )
 
-                    repo_dep_query.on_conflict_do_update(
+                    repo_dep_query = repo_dep_query.on_conflict_do_update(
                         index_elements=["repo_id", "file_id"], set_={"details": details}
                     )
 
