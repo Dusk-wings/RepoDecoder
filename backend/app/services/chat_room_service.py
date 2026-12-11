@@ -36,6 +36,7 @@ class ChatRoomService:
                 .join(Chats, (Chats.user_repo_id == UserRepo.user_repo_id))
                 .where(
                     UserRepo.user_id == user_id,
+                    UserRepo.is_deleted.is_(False),
                     Chats.chat_id == chat_id,
                     Chats.deleted.is_(False),
                 )
@@ -77,6 +78,7 @@ class ChatRoomService:
                 .where(
                     UserRepo.user_id == user_id,
                     UserRepo.repo_id == repo_id,
+                    UserRepo.is_deleted.is_(False),
                     Chats.deleted.is_(False),
                 )
                 .order_by(PinnedChat.created_at.desc())
@@ -113,6 +115,7 @@ class ChatRoomService:
                 .where(
                     UserRepo.user_id == user_id,
                     UserRepo.repo_id == repo_id,
+                    UserRepo.is_deleted.is_(False),
                     Chats.deleted.is_(False),
                     ~is_pinned,
                 )
@@ -138,6 +141,7 @@ class ChatRoomService:
                 .join(UserRepo, Chats.user_repo_id == UserRepo.user_repo_id)
                 .where(
                     UserRepo.user_id == user_id,
+                    UserRepo.is_deleted.is_(False),
                     Chats.deleted.is_(False),
                 )
                 .order_by(Chats.updated_at.desc())
@@ -155,6 +159,8 @@ class ChatRoomService:
                 .where(
                     UserRepo.user_id == user_id,
                     Chats.chat_id == chat_id,
+                    UserRepo.is_deleted.is_(False),
+                    Chats.deleted.is_(False),
                 )
             )
 
@@ -195,6 +201,8 @@ class ChatRoomService:
                 .where(
                     UserRepo.user_id == user_id,
                     Chats.chat_id == chat_id,
+                    UserRepo.is_deleted.is_(False),
+                    Chats.deleted.is_(False),
                 )
             )
 
@@ -288,7 +296,11 @@ class ChatRoomService:
                 select(func.count(Chats.chat_id))
                 .select_from(Chats)
                 .join(UserRepo, Chats.user_repo_id == UserRepo.user_repo_id)
-                .where(UserRepo.user_id == user_id)
+                .where(
+                    UserRepo.user_id == user_id,
+                    UserRepo.is_deleted.is_(False),
+                    Chats.deleted.is_(False),
+                )
             )
         else:
             if not repo_id:
@@ -300,6 +312,7 @@ class ChatRoomService:
                 .where(
                     UserRepo.repo_id == repo_id,
                     UserRepo.user_id == user_id,
+                    UserRepo.is_deleted.is_(False),
                     Chats.deleted.is_(False),
                 )
             )
@@ -315,6 +328,7 @@ class ChatRoomService:
                 select(UserRepo.user_repo_id).where(
                     UserRepo.user_id == user_id,
                     UserRepo.repo_id == repo_id,
+                    UserRepo.is_deleted.is_(False),
                 )
             )
             if user_repo_id is None:
@@ -370,6 +384,7 @@ class ChatRoomService:
             .where(
                 UserRepo.user_repo_id == Chats.user_repo_id,
                 UserRepo.user_id == user_id,
+                UserRepo.is_deleted.is_(False),
             )
             .exists()
         )
@@ -384,6 +399,8 @@ class ChatRoomService:
                 .where(
                     Chats.chat_id == chat_id,
                     UserRepo.user_id == user_id,
+                    UserRepo.is_deleted.is_(False),
+                    Chats.deleted.is_(False),
                 )
             )
 
