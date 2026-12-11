@@ -37,7 +37,7 @@ const suggestions = [
   {
     icon: ServerCog,
     title: "Understand the tech",
-    prompt: "What languages, frameworks, and tools does this repository use?",
+    prompt: "What programming languages, frameworks, and libraries does this project use, and what role does each play (for example, web front-end, back-end, mobile, data processing, testing, or tooling)?",
   },
 ];
 
@@ -255,9 +255,9 @@ export function ChatMainPanel({
                     >
                       <Icon className="mb-5 size-4 text-primary" />
                       <span className="block text-sm font-medium">{title}</span>
-                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {/* <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                         {prompt}
-                      </span>
+                      </span> */}
                     </button>
                   ))}
                 </div>
