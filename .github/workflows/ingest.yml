@@ -42,7 +42,7 @@ jobs:
       - name: Sync Deps using UV
         run: |
          cd backend
-         uv sync --frozen
+         uv sync --frozen --group actions
 
       - name: Download PyPandoc
         run: |
