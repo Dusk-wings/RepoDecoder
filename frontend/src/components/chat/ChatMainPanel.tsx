@@ -27,17 +27,22 @@ const suggestions = [
   {
     icon: Sparkles,
     title: "Explore this repo",
+    description: "Learn more about this repository and its purpose.",
     prompt: "Explain what this repository is for and what is it's purpose?",
   },
   {
     icon: FileCode2,
     title: "Find key functionality",
-    prompt: "What are the main things this codebase can do?",
+    description: "What are the main things this codebase can do?",
+    prompt: "What are the main features or capabilities of this codebase?",
   },
   {
     icon: ServerCog,
     title: "Understand the tech",
-    prompt: "What programming languages, frameworks, and libraries does this project use, and what role does each play (for example, web front-end, back-end, mobile, data processing, testing, or tooling)?",
+    description:
+      "What languages, frameworks, and tools does this repository use?",
+    prompt:
+      "What programming languages, frameworks, and libraries does this project use, and what role does each play (for example, web front-end, back-end, mobile, data processing, testing, or tooling)?",
   },
 ];
 
@@ -247,19 +252,23 @@ export function ChatMainPanel({
                   </p>
                 )}
                 <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                  {suggestions.map(({ icon: Icon, title, prompt }) => (
-                    <button
-                      key={title}
-                      onClick={() => setDraft(prompt)}
-                      className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent flex items-center gap-3 sm:gap-4 jusitfy-center"
-                    >
-                      <Icon className="mb-5 size-4 text-primary" />
-                      <span className="block text-sm font-medium">{title}</span>
-                      {/* <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                        {prompt}
-                      </span> */}
-                    </button>
-                  ))}
+                  {suggestions.map(
+                    ({ icon: Icon, title, prompt, description }) => (
+                      <button
+                        key={title}
+                        onClick={() => setDraft(prompt)}
+                        className="rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
+                      >
+                        <Icon className="mb-5 size-4 text-primary" />
+                        <span className="block text-sm font-medium">
+                          {title}
+                        </span>
+                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                          {description}
+                        </span>
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
             </div>
