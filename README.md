@@ -29,6 +29,7 @@ RepoDecoder lets you paste any public GitHub repository URL to chunk, embed, and
 - [Access Tiers and Rate Limiting](#access-tiers-and-rate-limiting)
 - [Evaluation](#evaluation)
 - [Getting Started](#getting-started)
+- [Docker Deployment](#docker-deployment)
 - [Environment Variables](#environment-variables)
 - [Deployment](#deployment)
 - [Roadmap](#roadmap)
@@ -291,6 +292,70 @@ npm run dev
 ```
 
 The front-end runs at `http://localhost:3000` and the back-end at `http://localhost:8000`.
+
+---
+
+## Docker Deployment
+
+The backend image is published to GitHub Container Registry (GHCR). The frontend image must be built locally because its `NEXT_PUBLIC_*` configuration is embedded in the image during the build.
+
+### Configure environment files
+
+Create environment files for the services using the provided examples:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+Fill in the values required by your deployment. Keep secret values, such as API keys and tokens, out of source control.
+
+### Backend
+
+Pull the published backend image:
+
+```bash
+docker pull ghcr.io/dusk-wings/repo_decoder-backend:latest
+```
+
+Run it with your backend environment file:
+
+```bash
+docker run -d \
+  --name rd-backend \
+  --env-file backend/.env \
+  -p 8000:8000 \
+  ghcr.io/dusk-wings/repo_decoder-backend:latest
+
+```
+
+### Frontend
+
+Build the frontend image, supplying the public configuration values at build time:
+
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
+  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
+  --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=your-turnstile-site-key \
+  --build-arg NEXT_PUBLIC_TURNSTILE_HOSTNAME=your-domain.com \
+  -t repo_decoder-frontend:latest \
+  ./frontend
+
+```
+
+Run the image:
+
+```bash
+docker run -d \
+  --name rd-frontend \
+  --env-file frontend/.env \
+  -p 3000:3000 \
+  repo_decoder-frontend:latest
+```
+
+The `NEXT_PUBLIC_*` values are embedded in the frontend image at build time. Changing those values in `frontend/.env` when running the container will not change the values already built into the image; rebuild it to apply changes. The runtime environment file is for any server-side variables your frontend needs at runtime.
+
+Make sure the frontend is configured to reach the backend at the correct URL for your deployment. When running in separate containers, `localhost` inside the frontend container refers to that container itself, not the backend container. So, point to something like `http://{backend-container-name}:8000`
 
 ---
 
