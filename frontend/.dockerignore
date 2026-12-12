@@ -1,0 +1,40 @@
+# Dependencies (reinstalled inside the image)
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Next.js build output and caches
+.next
+out
+.turbo
+.vercel
+
+# Environment files (may contain secrets)
+.env
+.env.*
+!.env.example
+
+# Git and version control
+.git
+.gitignore
+
+# Docker files
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Tests and coverage
+coverage
+.nyc_output
+
+# Editor and OS files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Documentation
+README.md
+LICENSE
