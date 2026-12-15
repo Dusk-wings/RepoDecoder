@@ -29,7 +29,7 @@ RepoDecoder lets you paste any public GitHub repository URL to chunk, embed, and
 - [Access Tiers and Rate Limiting](#access-tiers-and-rate-limiting)
 - [Evaluation](#evaluation)
 - [Getting Started](#getting-started)
-- [Docker Deployment](#docker-deployment)
+- [Start with Docker](#start-with-docker)
 - [Environment Variables](#environment-variables)
 - [Deployment](#deployment)
 - [Roadmap](#roadmap)
@@ -295,67 +295,42 @@ The front-end runs at `http://localhost:3000` and the back-end at `http://localh
 
 ---
 
-## Docker Deployment
+## Start with Docker 
 
-The backend image is published to GitHub Container Registry (GHCR). The frontend image must be built locally because its `NEXT_PUBLIC_*` configuration is embedded in the image during the build.
+Run the full project (frontend and backend) with a single command. You only need Docker with the Compose plugin installed.
 
-### Configure environment files
 
-Create environment files for the services using the provided examples:
+### 1. Create the environment files
+
+Copy the example files and fill in the values for your setup:
 
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
-Fill in the values required by your deployment. Keep secret values, such as API keys and tokens, out of source control.
 
-### Backend
+Keep secret values, such as API keys and tokens, out of source control.
 
-Pull the published backend image:
 
-```bash
-docker pull ghcr.io/dusk-wings/repo_decoder-backend:latest
-```
-
-Run it with your backend environment file:
+### 2. Start the project
 
 ```bash
-docker run -d \
-  --name rd-backend \
-  --env-file backend/.env \
-  -p 8000:8000 \
-  ghcr.io/dusk-wings/repo_decoder-backend:latest
-
+docker compose up
 ```
 
-### Frontend
+Add `-d` to run the containers in the background.
 
-Build the frontend image, supplying the public configuration values at build time:
+### 3. Open the app
 
-```bash
-docker build \
-  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
-  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
-  --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=your-turnstile-site-key \
-  --build-arg NEXT_PUBLIC_TURNSTILE_HOSTNAME=your-domain.com \
-  -t repo_decoder-frontend:latest \
-  ./frontend
+Once the containers are running, open http://localhost:3000 in your browser. The backend runs on the internal Docker network and is reached by the frontend at `http://backend:8000`.
 
-```
+### Useful commands
 
-Run the image:
+- Start in the background: `docker compose up -d --build`
+- View logs: `docker compose logs -f`
+- Stop and remove the containers: `docker compose down`
 
-```bash
-docker run -d \
-  --name rd-frontend \
-  --env-file frontend/.env \
-  -p 3000:3000 \
-  repo_decoder-frontend:latest
-```
-
-The `NEXT_PUBLIC_*` values are embedded in the frontend image at build time. Changing those values in `frontend/.env` when running the container will not change the values already built into the image; rebuild it to apply changes. The runtime environment file is for any server-side variables your frontend needs at runtime.
-
-Make sure the frontend is configured to reach the backend at the correct URL for your deployment. When running in separate containers, `localhost` inside the frontend container refers to that container itself, not the backend container. So, point to something like `http://{backend-container-name}:8000`
+> The `NEXT_PUBLIC_*` values in `frontend/.env` are built into the frontend image. If you change them, run `docker compose up --build` again so the image is rebuilt.
 
 ---
 
