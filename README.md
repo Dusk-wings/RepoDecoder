@@ -314,11 +314,28 @@ Keep secret values, such as API keys and tokens, out of source control.
 
 ### 2. Start the project
 
+**First run, or after changing any `NEXT_PUBLIC_*` value in `frontend/.env`:**
+
+```bash
+docker compose --env-file ./frontend/.env up --build
+```
+
+The `--env-file` flag tells Compose to read `frontend/.env` when it builds the frontend image. The `NEXT_PUBLIC_*` values are compiled into the Next.js bundle at build time, so you don't need to set them manually.
+
+**Later runs, when the image is already built and those values haven't changed:**
+
 ```bash
 docker compose up
 ```
 
-Add `-d` to run the containers in the background.
+Add `-d` to run the containers in the background:
+
+```bash
+docker compose up -d
+```
+
+> **Note:** `docker compose up` reuses the existing frontend image. If you change a `NEXT_PUBLIC_*` value, run the first command again so the image is rebuilt with the new value.
+
 
 ### 3. Open the app
 
